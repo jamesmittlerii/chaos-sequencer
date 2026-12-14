@@ -12,9 +12,12 @@ const parameter = (label, value, min, max, step, digits = 2) => ({
   digits,
 });
 
+// speedFactor matches mean motion in view bounds to Lorenz over 10,000
+// default simulation units. Keep in sync with the plugin's SystemDef table.
 export const ATTRACTOR_SYSTEMS = {
   lorenz: {
     id: "lorenz",
+    speedFactor: 1,
     label: "Lorenz",
     initial: { x: 0.1, y: 0, z: 0 },
     dt: 0.01,
@@ -40,6 +43,7 @@ export const ATTRACTOR_SYSTEMS = {
   },
   chua: {
     id: "chua",
+    speedFactor: 1.984,
     label: "Chua's Circuit",
     initial: { x: 0.1, y: 0.1, z: 0.1 },
     dt: 0.005,
@@ -70,6 +74,7 @@ export const ATTRACTOR_SYSTEMS = {
   },
   rossler: {
     id: "rossler",
+    speedFactor: 4.728,
     label: "Rössler",
     initial: { x: 1, y: 1, z: 1 },
     dt: 0.01,
@@ -95,6 +100,7 @@ export const ATTRACTOR_SYSTEMS = {
   },
   thomas: {
     id: "thomas",
+    speedFactor: 15.266,
     label: "Thomas",
     initial: { x: 1, y: 0, z: 0 },
     dt: 0.02,
@@ -119,6 +125,7 @@ export const ATTRACTOR_SYSTEMS = {
   },
   aizawa: {
     id: "aizawa",
+    speedFactor: 2.366,
     label: "Aizawa",
     initial: { x: 0.1, y: 0, z: 0 },
     dt: 0.01,
@@ -152,6 +159,7 @@ export const ATTRACTOR_SYSTEMS = {
   },
   halvorsen: {
     id: "halvorsen",
+    speedFactor: 1.047,
     label: "Halvorsen",
     initial: { x: -5, y: 0, z: 0 },
     dt: 0.002,
@@ -175,6 +183,7 @@ export const ATTRACTOR_SYSTEMS = {
   },
   rabinovich: {
     id: "rabinovich",
+    speedFactor: 2.290,
     label: "Rabinovich–Fabrikant",
     initial: { x: -1, y: 0, z: 0.5 },
     dt: 0.001,
@@ -220,6 +229,10 @@ export class ChaoticAttractor {
     this.z0 = config.z ?? this.definition.initial.z;
     this.setParams(config.params ?? config);
     return this.reset();
+  }
+
+  playbackSpeed(sliderSpeed) {
+    return sliderSpeed * this.definition.speedFactor;
   }
 
   setParams(config = {}) {

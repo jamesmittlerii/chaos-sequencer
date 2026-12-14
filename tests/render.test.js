@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AudioEngine } from "../js/audio-engine.js";
 import { SynthVoice } from "../js/synth-voice.js";
 import { makeReferenceEngine } from "./reference-engine.js";
 
@@ -75,7 +76,7 @@ test("render is deterministic and seek matches a forward pass", () => {
   );
 });
 
-test("mono retriggers fade once without rewriting the previous note envelope", () => {
+function mockAudioContext() {
   function parameter() {
     const events = [];
     return {
@@ -87,13 +88,36 @@ test("mono retriggers fade once without rewriting the previous note envelope", (
     };
   }
   const node = { connect() {} };
-  const ctx = {
+  return {
     currentTime: 0,
+    sampleRate: 48000,
+    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => ({ ...node, start() {}, stop(t) { this.end = t; } }),
     createBiquadFilter: () => ({ ...node, frequency: parameter(), Q: parameter() }),
     createGain: () => ({ ...node, gain: parameter() }),
     createStereoPanner: () => ({ ...node, pan: parameter() }),
     createOscillator: () => ({ ...node, frequency: parameter(), start() {}, stop(t) { this.end = t; } }),
   };
+}
+
+test("snare mixes a falling drumhead tone with a longer filtered noise tail", () => {
+  const voice = new SynthVoice(mockAudioContext(), {}, { waveform: "snare", mono: false });
+  const hit = duration => voice.play({ duration, midi: 60, velocity: 0.8 }, 1);
+  const short = hit(0.04);
+  const long = hit(0.11);
+  assert.equal(short.filter.type, "bandpass");
+  assert.ok(short.src.buffer);
+  assert.equal(short.body.type, "sine");
+  const [start, end] = short.body.frequency.events;
+  assert.ok(start[1] > end[1]);
+  assert.ok(short.body.end < short.src.end);
+  assert.ok(short.src.end < long.src.end);
+  voice.stop();
+  assert.equal(short.body.end, short.src.end);
+});
+
+test("mono retriggers fade once without rewriting the previous note envelope", () => {
+  const ctx = mockAudioContext();
   const voice = new SynthVoice(ctx, {}, { waveform: "sine", mono: true });
   const note = { midi: 60, duration: 0.06, velocity: 0.8 };
   const first = voice.play(note, 0);
@@ -107,4 +131,47 @@ test("mono retriggers fade once without rewriting the previous note envelope", (
   ctx.currentTime = 0.05;
   voice.stop();
   assert.equal(first.src.end, 0.05 + 0.015);
+});
+
+test("live speed changes keep notes, playhead and beat grid continuous", () => {
+  const engine = makeEngine();
+  const seq = engine.sequencer;
+  seq.reset(10);
+  engine.cursor = 10;
+  engine.render(10, 40);
+  const grid = seq.quantizeTime(42);
+  for (const speed of [1.3, 5.2, 2.6]) {
+    const start = engine.cursor;
+    const t = engine.attractor.t;
+    const boundary = seq.simulationToAudio(t);
+    const playhead = seq.audioToSimulation(start - 0.12);
+    seq.setSpeed(speed, t);
+    assert.equal(seq.audioToSimulation(start - 0.12), playhead);
+    assert.equal(seq.simulationToAudio(t), boundary);
+    assert.equal(seq.quantizeTime(42), grid);
+    const events = engine.render(start, start + 5);
+    assert.ok(noteOns(events).length > 0);
+    assert.ok(Math.abs(engine.attractor.t - t - 5 * speed) < 0.1);
+  }
+  seq.reset(20);
+  assert.equal(seq.audioToSimulation(21), 2.6);
+  assert.equal(seq.simulationToAudio(0), 20);
+});
+
+test("live waveform changes override queued notes and kick sweeps down to 50 Hz", () => {
+  const audio = new AudioEngine();
+  audio.ctx = mockAudioContext();
+  const note = { voiceId: "voice-1", waveform: "sine", midi: 60, duration: 0.1, velocity: 0.8 };
+  const voice = new SynthVoice(audio.ctx, {});
+  audio.voices.set(note.voiceId, voice);
+  audio.configureVoice(note.voiceId, { waveform: "kick" });
+  audio.play(note, 1);
+  const hit = voice._active[0];
+  assert.equal(hit.src.type, "sine");
+  assert.deepEqual(hit.src.frequency.events.map(e => e[1]), [155, 65, 50]);
+  assert.ok(hit.src.end > 1.1);
+  audio.configureVoice(note.voiceId, { waveform: "noise" });
+  audio.play(note, 1.2);
+  assert.ok(voice._active.at(-1).src.buffer);
+  assert.equal(note.waveform, "sine");
 });

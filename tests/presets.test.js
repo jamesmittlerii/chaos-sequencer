@@ -359,3 +359,17 @@ test("voice ranges survive share links and reset on legacy preset load", async (
     assert.deepEqual(Object.values(controls).map(el => el.value), ["0", "3", "250", "250"]);
   });
 });
+
+test("every voice preserves noise, snare and kick through share links", async () => {
+  const controls = { voice1Wave: {}, voice2Wave: {}, voice3Wave: {} };
+  await withGlobals({ document: { getElementById: id => controls[id] } }, () => {
+    for (const sound of ["noise", "snare", "kick"]) {
+      for (const control of Object.values(controls)) control.value = sound;
+      const saved = decodeState(encodeState(capturePreset()));
+      applyPresetToDom(trioPreset);
+      assert.equal(controls.voice3Wave.value, "snare");
+      applyPresetToDom(saved);
+      for (const control of Object.values(controls)) assert.equal(control.value, sound);
+    }
+  });
+});

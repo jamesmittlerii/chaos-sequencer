@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ATTRACTOR_IDS, ATTRACTOR_SYSTEMS, ChaoticAttractor } from "../js/attractors.js";
+import { Sequencer } from "../js/sequencer.js";
 import { ChaosAnalyzer } from "../js/chaos-analyzer.js";
 
 test("registry contains all seven source systems", () => {
@@ -85,4 +86,37 @@ test("Rabinovich–Fabrikant defaults use an irregular chaotic regime", () => {
   assert.equal(attractor.params.gamma, 0.87);
   assert.ok(crossingTimes.length > 50);
   assert.ok(Math.sqrt(variance) / mean > 0.4);
+});
+
+// Average 3D path length in units of the system's view bounds.
+function measureMotion(attractor, simulationTime) {
+  const { x, y, z } = attractor.definition.viewBounds;
+  const width = x[1] - x[0], height = y[1] - y[0], depth = z[1] - z[0];
+  const steps = Math.round(simulationTime / attractor.dt);
+  let prev = attractor.state();
+  let distance = 0;
+  for (let i = 0; i < steps; i++) {
+    const next = attractor.step();
+    distance += Math.hypot(
+      (next.x - prev.x) / width,
+      (next.y - prev.y) / height,
+      (next.z - prev.z) / depth,
+    );
+    prev = next;
+  }
+  return distance / (steps * attractor.dt);
+}
+
+test("default motion tracks Lorenz across the speed slider", () => {
+  const reference = measureMotion(new ChaoticAttractor("lorenz"), 1560);
+  assert.equal(ATTRACTOR_SYSTEMS.lorenz.speedFactor, 1);
+  for (const id of ATTRACTOR_IDS) {
+    const attractor = new ChaoticAttractor(id);
+    const motion = measureMotion(attractor, 1560);
+    for (const speed of [0.2, 2.6, 6]) {
+      const seq = new Sequencer({ speed: attractor.playbackSpeed(speed) });
+      const ratio = motion * seq.audioToSimulation(1) / (reference * speed);
+      assert.ok(Math.abs(ratio - 1) < 0.05, id + " relative motion: " + ratio);
+    }
+  }
 });

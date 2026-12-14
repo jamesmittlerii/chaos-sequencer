@@ -46,7 +46,7 @@
     "voice2Enable": true,
     "voice2Wave": "sawtooth",
     "voice3Enable": true,
-    "voice3Wave": "noise",
+    "voice3Wave": "snare",
     "attack": 0.01,
     "decay": 0.12,
     "sustain": 0.45,

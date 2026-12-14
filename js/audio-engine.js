@@ -52,7 +52,9 @@ export class AudioEngine {
   play(note, when) {
     if (!this.ctx) return;
     const voice = this._voice(note.voiceId);
-    voice.play(note, when);
+    // A live mixer change can happen after the scheduler generated this note.
+    const waveform = this.voiceConfigs.get(note.voiceId)?.waveform ?? note.waveform;
+    voice.play({ ...note, waveform }, when);
   }
 
   stopAll() {

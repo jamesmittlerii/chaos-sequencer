@@ -135,7 +135,9 @@ Scale override **inherit** means “use the global Harmony scale.”
 
 ## 6. Tempo is not BPM (until you ask for it)
 
-**Simulation speed** is how fast Lorenz time is played against the audio clock. Higher speed → more notes per second, same sequence compressed.
+**Simulation speed** (0.2–6) controls how fast the attractor moves during playback. At the same setting, the seven systems cover roughly the same average distance per second relative to their 3D view bounds. Each system has a fixed multiplier calibrated at its default parameters, with Lorenz at 1×. Changing the parameters can still change the pace. Trigger rates vary with the shape of each trajectory.
+
+Saved speeds use the slider value. Older non-Lorenz presets play at the new normalized pace.
 
 The attractor’s own clock is still irregular. Voice 1 average rate at default speed is on the order of one lobe-switch per second, with long hangs and sudden bursts.
 
@@ -185,7 +187,7 @@ The attractor selects a register and duration within those ranges. **Chaos → L
 
 Turn on **Lead** while voice 1 is playing. Y extrema happen twice per orbit around a wing, so this line is denser. It is the motion *inside* a lobe, not the jump *between* lobes.
 
-Turn on **Percussion**. It fires when `z` crosses the **Percussion threshold (Z)** (default 25). Those events sit higher on the butterfly and work well as short noise or square ticks.
+Turn on **Percussion**. It fires when `z` crosses the **Percussion threshold (Z)** (default 25). The default snare combines a short, falling sine tone with band-pass filtered noise. Longer percussion notes extend the noise tail.
 
 Load the library preset **Three voices** if you want this mix already balanced: [trio](https://jamesmittlerii.github.io/chaos-sequencer/#preset=trio).
 
@@ -199,7 +201,7 @@ If the mix clips, lower **Master volume** under **Sound → Synth mixer** or dis
 
 The synth is a simple subtractive voice: oscillator → low-pass → ADSR → pan.
 
-- Waveforms: sine, triangle, sawtooth, square, noise.
+- Every voice offers sine, triangle, sawtooth, square, noise, snare, and kick. The kick drops quickly to 50 Hz. Longer notes extend its decay.
 - **Cutoff** / **resonance** are the shared filter baseline; lobe filter offsets still apply per note.
 - ADSR shapes the amplitude envelope. Short attack and a little release keep chaotic timing articulate.
 

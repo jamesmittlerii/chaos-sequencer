@@ -5,7 +5,7 @@
  * at a scheduled AudioContext time.
  */
 
-export const WAVEFORMS = ["sine", "triangle", "sawtooth", "square", "noise"];
+export const WAVEFORMS = ["sine", "triangle", "sawtooth", "square", "noise", "snare", "kick"];
 
 function midiToFreq(midi) {
   return 440 * 2 ** ((midi - 69) / 12);
@@ -40,33 +40,43 @@ export class SynthVoice {
     const velocity = Math.max(0.01, Math.min(1, note.velocity));
     const amp = this.amplitude * velocity;
     const waveform = note.waveform || this.waveform;
+    const snare = waveform === "snare";
+    const kick = waveform === "kick";
     const cutoff = note.filter ?? this.cutoff;
     const pan = note.pan ?? 0;
     const freq = note.frequency ?? midiToFreq(note.midi);
     const attackEnd = when + Math.max(0.005, this.attack);
     const decayEnd = attackEnd + Math.max(0.005, this.decay);
     const relStart = Math.max(decayEnd, when + duration);
-    const releaseEnd = relStart + Math.max(0.02, this.release);
+    let releaseEnd = relStart + Math.max(0.02, this.release);
+    if (snare) releaseEnd = when + Math.min(0.4, duration + 0.12);
+    if (kick) releaseEnd = when + Math.min(0.85, duration + 0.32);
     const stopAt = releaseEnd + 0.02;
 
     if (this.mono) this._releaseActive(when);
 
     const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(Math.max(40, cutoff), when);
-    filter.Q.setValueAtTime(this.resonance, when);
+    filter.type = snare ? "bandpass" : "lowpass";
+    filter.frequency.setValueAtTime(snare ? 2400 + cutoff * 0.5 : Math.max(40, cutoff), when);
+    filter.Q.setValueAtTime(snare ? 0.7 : this.resonance, when);
 
     const gain = ctx.createGain();
-    const peak = amp;
-    const sustainLevel = peak * this.sustain;
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), attackEnd);
-    gain.gain.exponentialRampToValueAtTime(
-      Math.max(0.0002, sustainLevel),
-      decayEnd,
-    );
-    gain.gain.setValueAtTime(Math.max(0.0002, sustainLevel), relStart);
-    gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
+    if (snare || kick) {
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(amp, when + 0.001);
+      gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
+    } else {
+      const peak = amp;
+      const sustainLevel = peak * this.sustain;
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), attackEnd);
+      gain.gain.exponentialRampToValueAtTime(
+        Math.max(0.0002, sustainLevel),
+        decayEnd,
+      );
+      gain.gain.setValueAtTime(Math.max(0.0002, sustainLevel), relStart);
+      gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
+    }
 
     const panner = ctx.createStereoPanner();
     panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), when);
@@ -80,7 +90,23 @@ export class SynthVoice {
 
     const nodes = { filter, gain, gate, panner, stopAt, fadeStart: Infinity };
 
-    if (waveform === "noise") {
+    if (snare) {
+      // The drumhead drops in pitch and fades faster than the rattling wires.
+      const body = ctx.createOscillator();
+      const level = ctx.createGain();
+      body.type = "sine";
+      body.frequency.setValueAtTime(320, when);
+      body.frequency.exponentialRampToValueAtTime(185, when + 0.026);
+      level.gain.setValueAtTime(0.65, when);
+      level.gain.exponentialRampToValueAtTime(0.001, when + 0.11);
+      body.connect(level);
+      level.connect(gain);
+      body.start(when);
+      body.stop(when + 0.11);
+      nodes.body = body;
+    }
+
+    if (snare || waveform === "noise") {
       const src = ctx.createBufferSource();
       src.buffer = this._noiseBuffer();
       src.loop = true;
@@ -90,11 +116,19 @@ export class SynthVoice {
       nodes.src = src;
     } else {
       const osc = ctx.createOscillator();
-      osc.type = waveform;
-      osc.frequency.setValueAtTime(freq, when);
+      if (kick) {
+        // A fast pitch drop gives the attack a click before the low tail.
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(155, when);
+        osc.frequency.exponentialRampToValueAtTime(65, when + 0.025);
+        osc.frequency.exponentialRampToValueAtTime(50, when + 0.1);
+      } else {
+        osc.type = waveform;
+        osc.frequency.setValueAtTime(freq, when);
+      }
 
       const fm = note.fmAmount ?? this.fmAmount;
-      if (fm > 0) {
+      if (!kick && fm > 0) {
         const mod = ctx.createOscillator();
         const modGain = ctx.createGain();
         mod.frequency.setValueAtTime(freq * this.fmRatio, when);
@@ -137,6 +171,7 @@ export class SynthVoice {
       n.stopAt = end;
       n.src.stop(end);
       n.mod?.stop(end);
+      n.body?.stop(end);
     }
   }
 

@@ -176,6 +176,8 @@ private:
     std::vector<Pending> pending_;
     std::vector<std::string> slots_;
     double cursor_ = 0;
+    double playbackSpeed_ = config_.speed;
+    double speedAnchorTime_ = 0, speedAnchorSimulation_ = 0;
     bool chasing_ = false;
     double chaseTarget_ = 0;
     Point latest_ {};

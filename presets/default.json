@@ -48,7 +48,7 @@
     "voice2OctaveMin": 3,
     "voice2OctaveMax": 4,
     "voice3Enable": false,
-    "voice3Wave": "noise",
+    "voice3Wave": "snare",
     "attack": 0.012,
     "decay": 0.14,
     "sustain": 0.5,

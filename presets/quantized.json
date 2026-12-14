@@ -46,7 +46,7 @@
     "voice2Enable": true,
     "voice2Wave": "triangle",
     "voice3Enable": false,
-    "voice3Wave": "noise",
+    "voice3Wave": "snare",
     "attack": 0.008,
     "decay": 0.16,
     "sustain": 0.4,

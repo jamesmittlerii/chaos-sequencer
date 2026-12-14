@@ -122,19 +122,20 @@ struct Bounds { double x0, x1, y0, y1, z0, z1, v0, v1, d0, d1; };
 struct SystemDef {
     const char* id;
     double x, y, z, dt, warmup, zThreshold, xCenter;
+    double speedFactor; // Matches js/attractors.js
     Bounds bounds;
 };
 
 const SystemDef& systemDef (const std::string& id)
 {
     static const SystemDef systems[] = {
-        { "lorenz", 0.1, 0, 0, 0.01, 0, 25, 0, { -20, 20, -27, 27, 1, 48, 8, 90, 10, 48 } },
-        { "chua", 0.1, 0.1, 0.1, 0.005, 5, 0, 0, { -2.5, 2.5, -0.5, 0.5, -4, 4, 0.8, 12, 0.3, 4.5 } },
-        { "rossler", 1, 1, 1, 0.01, 0, 0.5, 0, { -10, 12, -12, 9, 0, 22, 2, 60, 2, 22 } },
-        { "thomas", 1, 0, 0, 0.02, 30, 1, 0, { -1.5, 4.2, -1.5, 4.2, -1.5, 4.2, 0.05, 1.7, 1, 5 } },
-        { "aizawa", 0.1, 0, 0, 0.01, 0, 0.75, 0, { -1.6, 1.6, -1.6, 1.6, -0.5, 2, 0.7, 6, 0.1, 2.1 } },
-        { "halvorsen", -5, 0, 0, 0.002, 0, -2, 0, { -14, 7, -14, 7, -14, 7, 8, 120, 4, 17 } },
-        { "rabinovich", -1, 0, 0.5, 0.001, 236, 0.5, -1.1, { -2, 0, -0.5, 2.6, 0, 1.5, 0.3, 4.7, 1, 2.8 } },
+        { "lorenz", 0.1, 0, 0, 0.01, 0, 25, 0, 1, { -20, 20, -27, 27, 1, 48, 8, 90, 10, 48 } },
+        { "chua", 0.1, 0.1, 0.1, 0.005, 5, 0, 0, 1.984, { -2.5, 2.5, -0.5, 0.5, -4, 4, 0.8, 12, 0.3, 4.5 } },
+        { "rossler", 1, 1, 1, 0.01, 0, 0.5, 0, 4.728, { -10, 12, -12, 9, 0, 22, 2, 60, 2, 22 } },
+        { "thomas", 1, 0, 0, 0.02, 30, 1, 0, 15.266, { -1.5, 4.2, -1.5, 4.2, -1.5, 4.2, 0.05, 1.7, 1, 5 } },
+        { "aizawa", 0.1, 0, 0, 0.01, 0, 0.75, 0, 2.366, { -1.6, 1.6, -1.6, 1.6, -0.5, 2, 0.7, 6, 0.1, 2.1 } },
+        { "halvorsen", -5, 0, 0, 0.002, 0, -2, 0, 1.047, { -14, 7, -14, 7, -14, 7, 8, 120, 4, 17 } },
+        { "rabinovich", -1, 0, 0.5, 0.001, 236, 0.5, -1.1, 2.290, { -2, 0, -0.5, 2.6, 0, 1.5, 0.3, 4.7, 1, 2.8 } },
     };
     for (const auto& system : systems)
         if (id == system.id)
@@ -184,11 +185,17 @@ Config Config::websiteDefault()
 void ChaosEngine::setConfig (const Config& config, bool reset)
 {
     const bool systemChanged = config.systemId != config_.systemId;
+    if (config.speed != config_.speed)
+    {
+        speedAnchorTime_ = simulationToAudio (state_.t);
+        speedAnchorSimulation_ = state_.t;
+    }
     config_ = config;
     const auto& system = systemDef (config_.systemId);
     if (config_.dt <= 0)
         config_.dt = system.dt;
     dt_ = config_.dt;
+    playbackSpeed_ = std::max (0.05, config_.speed) * system.speedFactor;
     x0_ = config_.x0;
     y0_ = config_.y0;
     z0_ = config_.z0;
@@ -227,6 +234,7 @@ void ChaosEngine::rebuildVoices()
 void ChaosEngine::resetTrajectory()
 {
     const auto& system = systemDef (config_.systemId);
+    speedAnchorTime_ = speedAnchorSimulation_ = 0;
     state_.x = x0_;
     state_.y = y0_;
     state_.z = z0_;
@@ -511,7 +519,7 @@ ChaosEngine::Note ChaosEngine::mapNote (int voiceIndex, const ChaosEvent& event)
 
 double ChaosEngine::simulationToAudio (double simulationT) const
 {
-    return simulationT / std::max (0.05, config_.speed);
+    return speedAnchorTime_ + (simulationT - speedAnchorSimulation_) / playbackSpeed_;
 }
 
 double ChaosEngine::schedule (double simulationT) const

@@ -133,6 +133,48 @@ int main (int argc, char** argv)
         }
     }
 
+    // Thomas has the largest correction. Exercise both slider limits live.
+    lorenz::ChaosEngine normalized;
+    auto thomas = lorenz::Config::websiteDefault();
+    thomas.systemId = "thomas";
+    thomas.b = 0.208186;
+    thomas.x0 = 1;
+    thomas.dt = 0.02;
+    double boundary = 0;
+    for (double speed : { 0.2, 6.0 })
+    {
+        thomas.speed = speed;
+        normalized.setConfig (thomas, false);
+        const double before = normalized.latest().t;
+        const double end = normalized.cursor() + 1;
+        const double rate = 15.266 * speed;
+        const double expected = before + (end - boundary) * rate;
+        if (! normalized.renderTo (end, 8000, midi, points)
+            || std::abs (normalized.latest().t - expected) > thomas.dt)
+        {
+            std::cerr << "Thomas motion normalization failed\n";
+            return 1;
+        }
+        // The final integration step may extend past the audio block.
+        boundary += (normalized.latest().t - before) / rate;
+    }
+
+    auto live = lorenz::Config::websiteDefault();
+    for (double speed : { 1.3, 5.2 })
+    {
+        live.speed = speed;
+        engine.setConfig (live, false);
+        midi.clear();
+        points.clear();
+        const double before = engine.latest().t;
+        if (! engine.renderTo (engine.cursor() + 5, 2000000, midi, points)
+            || noteOns (midi).empty() || std::abs (engine.latest().t - before - 5 * speed) > 0.1)
+        {
+            std::cerr << "playback discontinuity at speed " << speed << "\n";
+            return 1;
+        }
+    }
+
     std::cout << "engine fixture ok (" << ons.size() << " notes)\n";
     return 0;
 }

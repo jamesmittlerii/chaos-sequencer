@@ -23,19 +23,36 @@ export class Sequencer {
     this.grid = options.grid ?? "1/8";
     this.quantize = options.quantize ?? false;
     this.timingInfluence = options.timingInfluence ?? 0;
-    this.speed = options.speed ?? 1.2;
+    this.speed = Math.max(0.05, options.speed ?? 1.2);
+    this.reset(0);
   }
 
-  setConfig(config = {}) {
+  setConfig(config = {}, simulationT = 0) {
     if (config.bpm !== undefined) this.bpm = config.bpm;
     if (config.grid !== undefined) this.grid = config.grid;
     if (config.quantize !== undefined) this.quantize = config.quantize;
     if (config.timingInfluence !== undefined) this.timingInfluence = config.timingInfluence;
-    if (config.speed !== undefined) this.speed = config.speed;
+    if (config.speed !== undefined) this.setSpeed(config.speed, simulationT);
+  }
+
+  setSpeed(speed, simulationT = 0) {
+    speed = Math.max(0.05, speed);
+    if (simulationT === 0) {
+      this.speed = speed;
+      this.rates = [{ audio: this.audioStart, simulation: 0, speed }];
+      return;
+    }
+    if (speed === this.speed) return;
+    // Start the new rate after already simulated notes, leaving the beat grid fixed.
+    const audio = this.simulationToAudio(simulationT);
+    if (this.rates.at(-1).simulation === simulationT) this.rates.pop();
+    this.rates.push({ audio, simulation: simulationT, speed });
+    this.speed = speed;
   }
 
   reset(audioStart) {
     this.audioStart = audioStart;
+    this.rates = [{ audio: audioStart, simulation: 0, speed: this.speed }];
     this.occupied.clear();
   }
 
@@ -43,7 +60,14 @@ export class Sequencer {
    * Simulation timestamp (system time of the ODE) → AudioContext time.
    */
   simulationToAudio(simulationT) {
-    return this.audioStart + simulationT / Math.max(0.05, this.speed);
+    const rate = this.rates.findLast(r => r.simulation <= simulationT) ?? this.rates[0];
+    return rate.audio + (simulationT - rate.simulation) / rate.speed;
+  }
+
+  audioToSimulation(audioTime) {
+    // The playhead can still be in an earlier segment during scheduler lookahead.
+    const rate = this.rates.findLast(r => r.audio <= audioTime) ?? this.rates[0];
+    return rate.simulation + Math.max(0, audioTime - rate.audio) * rate.speed;
   }
 
   schedule(simulationT) {

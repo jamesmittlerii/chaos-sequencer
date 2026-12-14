@@ -393,8 +393,8 @@ function applyAll() {
     grid: $("grid").value,
     quantize: $("quantize").checked,
     timingInfluence: num("timingInfluence"),
-    speed: num("speed"),
-  });
+    speed: attractor.playbackSpeed(num("speed")),
+  }, playing ? attractor.t : 0);
   const seed = hashSeed(num("x0"), num("y0"), num("z0"));
   generator.setVoices(voicesFromUI());
   generator.setSeed(seed);
@@ -441,7 +441,10 @@ const engine = new ChaosEngine({
   audio,
   midi,
   onPoint(state) {
-    visualizer.addPoint(state);
+    // Keep the 4500-point trail longer than even a full quarter-note lookahead.
+    // Only thin the display samples. The analyzer still receives every step.
+    const last = visualizer.points.at(-1);
+    if (!last || state.t - last.t >= sequencer.speed / 2000) visualizer.addPoint(state);
   },
   onNote(note, when) {
     noteCount += 1;
@@ -762,6 +765,7 @@ function handleControlChange(event) {
     updateVoiceRanges(el);
     applyMappingFromUI();
   } else if (el.closest(".channel, .master")) applyAudioFromUI();
+  else if (el.id === "speed") sequencer.setSpeed(attractor.playbackSpeed(num("speed")), playing ? attractor.t : 0);
   else if (el.id === "diagnostics") updateControls();
   else applyAll();
   if (hostMode) publishPreset(false);
@@ -896,10 +900,9 @@ function frame() {
     visualizer.draw(0);
     hudFrom(attractor);
   } else if (playing && audio.ctx) {
-    const elapsed = Math.max(0, audio.currentTime - sequencer.audioStart);
-    const simulationNow = elapsed * sequencer.speed;
+    const simulationNow = sequencer.audioToSimulation(audio.currentTime);
     visualizer.setPlayback(simulationNow);
-    visualizer.draw(paused ? sequencer.audioStart + visualizer.playbackT / sequencer.speed : audio.currentTime);
+    visualizer.draw(audio.currentTime);
     const pts = visualizer.points;
     let shown = pts[0];
     for (let i = pts.length - 1; i >= 0; i--) {
