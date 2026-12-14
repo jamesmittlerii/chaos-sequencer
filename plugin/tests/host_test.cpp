@@ -167,6 +167,7 @@ int main (int argc, char** argv)
     if (argc > 1 && std::string (argv[1]) == "--ui")
         return runUi();
 
+    const juce::ScopeGuard cleanup { [] { juce::MessageManager::deleteInstance(); } };
     if (! juce::MessageManager::getInstance()->isThisTheMessageThread())
         return fail ("message thread was not running");
 
@@ -234,6 +235,19 @@ int main (int argc, char** argv)
     restarted.insert (restarted.end(), loopedNotes.begin(), loopedNotes.end());
     if (restarted.size() < 1 || restarted[0].midi != notes[0].midi)
         return fail ("loop did not chase from the seed");
+
+    Harness ranged;
+    const char* lead = R"({"params":{"voice1Enable":false,"voice2Enable":true,
+        "voice2OctaveMin":3,"voice2OctaveMax":3,"voice2DurationMinMs":250,"voice2DurationMaxMs":250,
+        "lobeBOctave":0,"lobeADur":1,"lobeBDur":1}})";
+    ranged.processor.setStateInformation (lead, static_cast<int> (std::strlen (lead)));
+    play (ranged, 4.0);
+    const auto leadNotes = ranged.processor.takeViz().notes;
+    if (leadNotes.empty())
+        return fail ("no lead notes for custom ranges");
+    for (const auto& note : leadNotes)
+        if (note.midi < 48 || note.midi >= 60 || std::abs (note.duration - 0.25) > 1.0e-6)
+            return fail ("lead register or duration outside custom range");
 
     auto quantize = [] (double bpm)
     {

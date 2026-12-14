@@ -174,12 +174,19 @@ juce::String LorenzAudioProcessor::presetFromConfig (const lorenz::Config& sourc
     params->setProperty ("customMetric", juce::String (source.customMetric));
     params->setProperty ("customThreshold", source.customThreshold);
     params->setProperty ("zThreshold", source.zThreshold);
-    params->setProperty ("voice1Enable", source.voice1.enabled);
-    params->setProperty ("voice2Enable", source.voice2.enabled);
-    params->setProperty ("voice3Enable", source.voice3.enabled);
-    params->setProperty ("midiChannel1", source.voice1.channel);
-    params->setProperty ("midiChannel2", source.voice2.channel);
-    params->setProperty ("midiChannel3", source.voice3.channel);
+    auto writeVoice = [params] (const juce::String& index, const lorenz::VoiceConfig& voice)
+    {
+        const auto prefix = "voice" + index;
+        params->setProperty (prefix + "Enable", voice.enabled);
+        params->setProperty ("midiChannel" + index, voice.channel);
+        params->setProperty (prefix + "OctaveMin", voice.octaveMin);
+        params->setProperty (prefix + "OctaveMax", voice.octaveMax);
+        params->setProperty (prefix + "DurationMinMs", voice.durationMinMs);
+        params->setProperty (prefix + "DurationMaxMs", voice.durationMaxMs);
+    };
+    writeVoice ("1", source.voice1);
+    writeVoice ("2", source.voice2);
+    writeVoice ("3", source.voice3);
     params->setProperty ("modulatePan", source.modulatePan);
     params->setProperty ("projection", "xy");
     params->setProperty ("diagnostics", true);
@@ -242,12 +249,23 @@ lorenz::Config LorenzAudioProcessor::configFromPreset (const juce::var& preset) 
     next.customMetric = text (params, "customMetric", "distance").toStdString();
     next.customThreshold = number (params, "customThreshold", next.customThreshold);
     next.zThreshold = number (params, "zThreshold", next.zThreshold);
-    next.voice1.enabled = flag (params, "voice1Enable", next.voice1.enabled);
-    next.voice2.enabled = flag (params, "voice2Enable", next.voice2.enabled);
-    next.voice3.enabled = flag (params, "voice3Enable", next.voice3.enabled);
-    next.voice1.channel = std::clamp (integer (params, "midiChannel1", next.voice1.channel), 1, 16);
-    next.voice2.channel = std::clamp (integer (params, "midiChannel2", next.voice2.channel), 1, 16);
-    next.voice3.channel = std::clamp (integer (params, "midiChannel3", next.voice3.channel), 1, 16);
+    auto readVoice = [&params] (const juce::String& index, lorenz::VoiceConfig& voice)
+    {
+        const auto prefix = "voice" + index;
+        voice.enabled = flag (params, (prefix + "Enable").toRawUTF8(), voice.enabled);
+        voice.channel = std::clamp (integer (params, ("midiChannel" + index).toRawUTF8(), voice.channel), 1, 16);
+        auto read = [&] (const char* key, int fallback, int lo, int hi)
+        {
+            return std::clamp (integer (params, (prefix + key).toRawUTF8(), fallback), lo, hi);
+        };
+        voice.octaveMin = read ("OctaveMin", voice.octaveMin, 0, 8);
+        voice.octaveMax = read ("OctaveMax", voice.octaveMax, voice.octaveMin, 8);
+        voice.durationMinMs = read ("DurationMinMs", voice.durationMinMs, 30, 4000);
+        voice.durationMaxMs = read ("DurationMaxMs", voice.durationMaxMs, voice.durationMinMs, 4000);
+    };
+    readVoice ("1", next.voice1);
+    readVoice ("2", next.voice2);
+    readVoice ("3", next.voice3);
     next.modulatePan = number (params, "modulatePan", next.modulatePan);
     return next;
 }

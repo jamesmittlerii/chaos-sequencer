@@ -27,7 +27,7 @@ npm test    # pipeline determinism / RK4 bounds / preset encoding
 
 ## Shareable presets
 
-The address bar is the preset. **Copy link** puts a URL on the clipboard that recreates every control, including the selected system, its parameters, and seed.
+The address bar is the preset. **••• → Copy link** puts a URL on the clipboard that recreates every control, including the selected system, its parameters, and seed.
 
 Examples:
 
@@ -68,7 +68,7 @@ Every registered flow returns the same `{ x, y, z, t, dx, dy, dz }` state shape,
 - **Z** maps to velocity
 - **Trajectory speed** maps to duration (faster → shorter)
 - **Distance from origin** maps to octave
-- Timing is the raw simulation time (no grid) unless you raise **timing influence**
+- Timing is the raw simulation time (no grid) unless you raise **Quantization**
 
 Each system starts with its standard chaotic parameters and a calibrated view/musical range. The same system, parameters, and seed always replay the same sequence. **Perturb seed** adds `1e-6` to `x₀` so you can hear sensitive dependence.
 
@@ -82,15 +82,17 @@ Each system starts with its standard chaotic parameters and a calibrated view/mu
 
 All voices share one attractor and remain deterministic with randomness off.
 
-| Voice | Default source | Role |
-|---|---|---|
-| 1 | X zero-crossings | Bass / primary sequence |
-| 2 | Y maxima and minima | Faster inner melody |
-| 3 | Z threshold crossings | Percussive events |
+Expand a range in **Perform → Voices** to adjust the base octaves and durations. Presets store these settings. Lobe offsets and multipliers apply afterward.
+
+| Voice | Default source | Base octaves | Base duration |
+|---|---|---|---|
+| Bass | X zero-crossings | 2–4 | 180–720 ms |
+| Lead | Y maxima and minima | 3–4 | 60–320 ms |
+| Percussion | Z threshold crossings | 3–5 | 40–110 ms |
 
 ## Rhythm
 
-Leave quantization off to keep the irregular chaotic timing. Enable it and raise **timing influence** from 0 (fully chaotic) toward 1 (fully on a 1/4, 1/8, 1/16, or triplet grid).
+In **Perform**, raise **Quantization** from 0% (free timing) toward 100% (fully on the grid). Choose a grid and tempo once the slider is above zero. The DAW supplies tempo in plugin mode.
 
 ## Density
 

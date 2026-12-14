@@ -320,3 +320,42 @@ test("fetchCatalogPreset sanitizes names and reports failures", async () => {
     },
   );
 });
+
+test("legacy presets restore free timing and clear previous mixer settings", async () => {
+  const controls = {
+    timingInfluence: { type: "range", value: "1" },
+    voice1Mute: { type: "checkbox", checked: true },
+    voice2Solo: { type: "checkbox", checked: true },
+    voice3Level: { type: "range", value: "0.2" },
+  };
+  await withGlobals({ document: { getElementById: id => controls[id] } }, () => {
+    applyPresetToDom({ params: { quantize: false, timingInfluence: 0.75 } });
+    assert.equal(controls.timingInfluence.value, "0");
+    assert.equal(controls.voice1Mute.checked, false);
+    assert.equal(controls.voice2Solo.checked, false);
+    assert.equal(controls.voice3Level.value, "1");
+    applyPresetToDom({ params: { quantize: true, timingInfluence: 0.75, voice2Solo: true, voice3Level: 0 } });
+    const { params } = capturePreset();
+    assert.equal(params.timingInfluence, 0.75);
+    assert.equal(params.voice2Solo, true);
+    assert.equal(params.voice3Level, 0);
+  });
+});
+
+test("voice ranges survive share links and reset on legacy preset load", async () => {
+  const controls = {
+    voice2OctaveMin: { type: "number", defaultValue: "3", value: "0" },
+    voice2OctaveMax: { type: "number", defaultValue: "4", value: "3" },
+    voice2DurationMinMs: { type: "number", defaultValue: "60", value: "250" },
+    voice2DurationMaxMs: { type: "number", defaultValue: "320", value: "250" },
+  };
+  await withGlobals({ document: { getElementById: id => controls[id] } }, () => {
+    const saved = decodeState(encodeState(capturePreset()));
+    applyPresetToDom(defaultPreset);
+    assert.deepEqual(Object.values(controls).map(el => el.value), ["3", "4", "60", "320"]);
+    applyPresetToDom(trioPreset);
+    assert.deepEqual(Object.values(controls).map(el => el.value), ["4", "6", "60", "320"]);
+    applyPresetToDom(saved);
+    assert.deepEqual(Object.values(controls).map(el => el.value), ["0", "3", "250", "250"]);
+  });
+});

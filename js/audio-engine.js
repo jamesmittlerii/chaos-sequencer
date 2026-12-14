@@ -8,6 +8,7 @@ export class AudioEngine {
   master = null;
   compressor = null;
   voices = new Map();
+  channels = new Map();
   voiceConfigs = new Map();
   started = false;
 
@@ -25,6 +26,21 @@ export class AudioEngine {
   setMasterGain(value) {
     if (!this.master || !this.ctx) return;
     this.master.gain.setTargetAtTime(value, this.ctx.currentTime, 0.02);
+  }
+
+  setVoiceLevel(id, level) {
+    if (!this.ctx) return;
+    const gain = this._channel(id).gain;
+    gain.setTargetAtTime(level, this.ctx.currentTime, 0.01);
+  }
+
+  _channel(id) {
+    if (!this.channels.has(id)) {
+      const channel = this.ctx.createGain();
+      channel.connect(this.master);
+      this.channels.set(id, channel);
+    }
+    return this.channels.get(id);
   }
 
   configureVoice(id, config) {
@@ -65,7 +81,7 @@ export class AudioEngine {
 
   _voice(id) {
     if (!this.voices.has(id)) {
-      const voice = new SynthVoice(this.ctx, this.master, this.voiceConfigs.get(id) ?? {});
+      const voice = new SynthVoice(this.ctx, this._channel(id), this.voiceConfigs.get(id) ?? {});
       this.voices.set(id, voice);
     }
     return this.voices.get(id);

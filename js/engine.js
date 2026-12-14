@@ -76,7 +76,9 @@ export class ChaosEngine {
     this._resetPerformance();
     this.pending = [];
     this.sequencer.occupied.clear();
-    this._advanceUntil(audioTime, false);
+    // Rebuild slot claims and pending releases exactly as a forward pass does.
+    this._advanceUntil(audioTime + this._anticipation(), true);
+    this.pending = this.pending.filter((event) => event.time >= audioTime);
     this.cursor = audioTime;
   }
 
@@ -88,7 +90,7 @@ export class ChaosEngine {
   render(start, end) {
     if (end <= start) return [];
     if (Math.abs(start - this.cursor) > 1e-4) this.seek(start);
-    this._advanceUntil(end, true);
+    this._advanceUntil(end + this._anticipation(), true);
 
     const out = [];
     const keep = [];
@@ -106,6 +108,12 @@ export class ChaosEngine {
   _arm() {
     if (this.timer) clearInterval(this.timer);
     this.timer = setInterval(() => this._tick(), this.intervalMs);
+  }
+
+  _anticipation() {
+    // Crossings are interpolated between samples: one extra integration step
+    // discovers events just before the boundary as well as backward grid snaps.
+    return this.sequencer.anticipation + this.attractor.dt / Math.max(0.05, this.sequencer.speed);
   }
 
   _tick() {

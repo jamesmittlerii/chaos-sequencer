@@ -12,7 +12,6 @@ import { installPluginHost } from "./plugin-host.js";
 import {
   applyPresetToDom,
   capturePreset,
-  catalogUrl,
   deleteLocalPreset,
   fetchCatalogIndex,
   fetchCatalogPreset,
@@ -45,13 +44,18 @@ function fillSelect(el, entries, selected) {
   }
 }
 
+function rangeText(input, digits) {
+  const n = Number(input.value);
+  if (input.id === "timingInfluence" || input.id.endsWith("Level")) return Math.round(n * 100) + "%";
+  return n.toFixed(digits);
+}
+
 function bindRange(id, digits = 2) {
   const input = $(id);
   const out = $(id + "Out");
   const paint = () => {
     if (!out) return;
-    const n = Number(input.value);
-    out.textContent = Number.isInteger(n) && input.step === "1" ? String(n) : n.toFixed(digits);
+    out.textContent = rangeText(input, digits);
   };
   input.addEventListener("input", paint);
   paint();
@@ -96,6 +100,7 @@ const ranges = [
   ["cutoff", 0],
   ["resonance", 1],
   ["master", 2],
+  ...[1, 2, 3].map(i => [`voice${i}Level`, 2]),
   ["modulateFilter", 2],
   ["modulatePan", 2],
   ["modulateFm", 2],
@@ -127,11 +132,37 @@ const visualizer = new Visualizer({
   timeline: $("timeline"),
 });
 
-const mappers = new Map([
-  ["voice-1", new MusicalMapper({ octaveRange: [2, 4], durationRange: [0.18, 0.72] })],
-  ["voice-2", new MusicalMapper({ octaveRange: [4, 6], durationRange: [0.06, 0.32] })],
-  ["voice-3", new MusicalMapper({ octaveRange: [3, 5], durationRange: [0.04, 0.11] })],
-]);
+const mappers = new Map([1, 2, 3].map(i => [`voice-${i}`, new MusicalMapper()]));
+
+function voiceMapping(i) {
+  const prefix = `voice${i}`;
+  return {
+    octaveRange: [num(prefix + "OctaveMin"), num(prefix + "OctaveMax")],
+    durationRange: [num(prefix + "DurationMinMs") / 1000, num(prefix + "DurationMaxMs") / 1000],
+  };
+}
+
+function updateVoiceRanges(edited) {
+  for (const i of [1, 2, 3]) {
+    const prefix = `voice${i}`;
+    function pair(kind, unit = "") {
+      const low = $(prefix + kind + "Min" + unit);
+      const high = $(prefix + kind + "Max" + unit);
+      for (const input of [low, high]) {
+        const value = Math.round(Number(input.value || input.defaultValue));
+        input.value = Math.max(+input.min, Math.min(+input.max, value));
+      }
+      if (+low.value > +high.value) {
+        if (edited === high) low.value = high.value;
+        else high.value = low.value;
+      }
+      return low.value === high.value ? low.value : low.value + "–" + high.value;
+    }
+    $(prefix + "Range").textContent = `Octaves ${pair("Octave")} · ${pair("Duration", "Ms")} ms`;
+  }
+}
+
+updateVoiceRanges();
 
 const generator = new EventGenerator([], 1);
 
@@ -236,7 +267,7 @@ function voicesFromUI() {
     },
     {
       id: "voice-3",
-      name: "Perc",
+      name: "Percussion",
       enabled: $("voice3Enable").checked,
       eventTypes: ["z-threshold"],
       instrument: "perc",
@@ -286,9 +317,9 @@ function applyMappingFromUI() {
       degreeWeights: degreeWeights($("lobeBWeights").value, $("lobeBScale").value || scaleName),
     },
   };
-  mappers.get("voice-1").setConfig({ ...shared, octaveRange: [2, 4], durationRange: [0.18, 0.72] });
-  mappers.get("voice-2").setConfig({ ...shared, octaveRange: [4, 6], durationRange: [0.06, 0.32] });
-  mappers.get("voice-3").setConfig({ ...shared, octaveRange: [3, 5], durationRange: [0.04, 0.11] });
+  for (const i of [1, 2, 3]) {
+    mappers.get(`voice-${i}`).setConfig({ ...shared, ...voiceMapping(i) });
+  }
 }
 
 function applyAudioFromUI() {
@@ -305,6 +336,11 @@ function applyAudioFromUI() {
   audio.configureVoice("voice-1", { ...synth, waveform: $("voice1Wave").value, mono: true });
   audio.configureVoice("voice-2", { ...synth, waveform: $("voice2Wave").value, amplitude: 0.22, mono: true });
   audio.configureVoice("voice-3", { ...synth, waveform: $("voice3Wave").value, amplitude: 0.28, mono: false, attack: 0.001, release: 0.08 });
+  const solo = [1, 2, 3].some(i => $(`voice${i}Enable`).checked && $(`voice${i}Solo`).checked);
+  for (const i of [1, 2, 3]) {
+    const muted = $(`voice${i}Mute`).checked || (solo && !$(`voice${i}Solo`).checked);
+    audio.setVoiceLevel(`voice-${i}`, muted ? 0 : num(`voice${i}Level`));
+  }
   audio.setMasterGain(num("master"));
 }
 
@@ -320,8 +356,28 @@ function applyMidiFromUI() {
   });
 }
 
+const densityFields = {
+  nth: "nth", probability: "probability", velocityThreshold: "velocity-threshold",
+  customMetric: "custom-threshold", customThreshold: "custom-threshold",
+};
+
+function updateControls() {
+  for (const [id, mode] of Object.entries(densityFields)) {
+    $(id).closest(".field").hidden = $("densityMode").value !== mode;
+  }
+  for (const i of [1, 2, 3]) {
+    $(`voice${i}Solo`).disabled = !$(`voice${i}Enable`).checked;
+  }
+  $("zThreshold").closest(".field").hidden = !$("voice3Enable").checked;
+  $("quantize").checked = num("timingInfluence") > 0;
+  $("grid").disabled = !$("quantize").checked;
+  $("bpm").disabled = hostMode || !$("quantize").checked;
+  $("debugPanel").classList.toggle("hidden", !$("diagnostics").checked);
+}
+
 function applyAll() {
   if (hydrating) return;
+  updateControls();
   applyAttractorFromUI();
   applyMappingFromUI();
   const system = ATTRACTOR_SYSTEMS[$("systemId").value] ?? ATTRACTOR_SYSTEMS.lorenz;
@@ -345,7 +401,6 @@ function applyAll() {
   engine.bounds = (ATTRACTOR_SYSTEMS[$("systemId").value] ?? ATTRACTOR_SYSTEMS.lorenz).bounds;
   visualizer.projection = $("projection").value;
   visualizer.setSystem(ATTRACTOR_SYSTEMS[$("systemId").value] ?? ATTRACTOR_SYSTEMS.lorenz);
-  $("debugPanel").classList.toggle("hidden", !$("diagnostics").checked);
   applyAudioFromUI();
   applyMidiFromUI();
 }
@@ -424,6 +479,7 @@ async function play() {
     paused = false;
     idle = false;
     engine.resume();
+    $("playBtn").textContent = "Pause";
     return;
   }
   engine.stop();
@@ -432,12 +488,14 @@ async function play() {
   playing = true;
   paused = false;
   engine.start();
+  $("playBtn").textContent = "Pause";
 }
 
 function pause() {
   if (hostMode || !playing) return;
   paused = true;
   engine.pause();
+  $("playBtn").textContent = "Resume";
   audio.ctx?.suspend();
 }
 
@@ -453,6 +511,7 @@ function reset() {
     return;
   }
   engine.stop();
+  $("playBtn").textContent = "Play";
   playing = false;
   paused = false;
   idle = true;
@@ -463,6 +522,7 @@ function perturb() {
   const x = num("x0") + 1e-6;
   $("x0").value = String(x);
   reset();
+  scheduleUrlSync();
 }
 
 function setPresetStatus(message) {
@@ -518,22 +578,35 @@ async function connectMidi() {
   }
 }
 
-function refreshLocalSelect(selected = "") {
-  const all = listLocalPresets();
-  const names = Object.keys(all).sort((a, b) => a.localeCompare(b));
-  const select = $("localSelect");
-  select.innerHTML = "";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = names.length ? "Choose a saved preset…" : "No local presets yet";
-  select.appendChild(placeholder);
-  for (const name of names) {
-    const opt = document.createElement("option");
-    opt.value = name;
-    opt.textContent = name;
-    if (name === selected) opt.selected = true;
-    select.appendChild(opt);
+const picker = $("presetSelect");
+const menu = $("presetMenu");
+let requestId = 0;
+
+function refreshPresets(selected = picker.value) {
+  const names = Object.keys(listLocalPresets()).sort((a, b) => a.localeCompare(b));
+  picker.replaceChildren(new Option("Custom", ""));
+  picker.options[0].disabled = true;
+  for (const [label, entries] of [
+    ["Factory presets", catalog.map(item => ["factory:" + item.id, item.name || item.id])],
+    ["My presets", names.map(name => ["local:" + name, name])],
+  ]) {
+    if (!entries.length) continue;
+    const group = document.createElement("optgroup");
+    group.label = label;
+    for (const [id, name] of entries) group.append(new Option(name, id));
+    picker.append(group);
   }
+  picker.value = selected;
+  if (picker.selectedIndex < 0) picker.selectedIndex = 0;
+  $("deletePresetBtn").disabled = !picker.value.startsWith("local:");
+}
+
+function stepPreset(delta) {
+  const count = picker.options.length - 1;
+  if (!count) return;
+  const current = picker.selectedIndex || (delta > 0 ? count : 1);
+  picker.selectedIndex = 1 + (current - 1 + delta + count) % count;
+  picker.dispatchEvent(new Event("change"));
 }
 
 function refreshRangeOutputs() {
@@ -541,8 +614,7 @@ function refreshRangeOutputs() {
     const input = $(id);
     const out = $(id + "Out");
     if (!input || !out) continue;
-    const n = Number(input.value);
-    out.textContent = Number.isInteger(n) && input.step === "1" ? String(n) : n.toFixed(+digits);
+    out.textContent = rangeText(input, digits);
   }
 }
 
@@ -571,6 +643,7 @@ async function copyShareLink() {
 }
 
 function adoptPreset(preset, { writeUrl = true, status, echo = true } = {}) {
+  clearTimeout(urlSyncTimer);
   const normalized = normalizePreset(preset);
   hydrating = true;
   const systemId = normalized.params.systemId;
@@ -579,8 +652,10 @@ function adoptPreset(preset, { writeUrl = true, status, echo = true } = {}) {
   configureSystemRanges(ATTRACTOR_SYSTEMS[$("systemId").value]);
   renderAttractorParameters($("systemId").value, normalized.params.attractorParams);
   applyPresetToDom(normalized);
+  updateVoiceRanges();
+  updateControls();
   refreshRangeOutputs();
-  if (normalized.name) $("presetName").value = normalized.name;
+  $("presetName").value = normalized.name || "";
   hydrating = false;
   if (writeUrl && !hostMode) writeShareHash(capturePreset(normalized.name || $("presetName").value.trim()));
   if (hostMode) {
@@ -589,7 +664,7 @@ function adoptPreset(preset, { writeUrl = true, status, echo = true } = {}) {
     if (status) setPresetStatus(status);
     return;
   }
-  if (playing) {
+  if (playing && !paused) {
     engine.stop();
     resetSim(true);
     playing = true;
@@ -597,18 +672,20 @@ function adoptPreset(preset, { writeUrl = true, status, echo = true } = {}) {
     idle = false;
     engine.start();
   } else {
-    resetSim(true);
+    reset();
   }
   if (status) setPresetStatus(status);
 }
 
 async function loadFromLocation({ replaceNamedHash = true } = {}) {
+  const request = ++requestId;
   const parsed = parseLocation();
   if (parsed.type === "error") {
     setPresetStatus(parsed.error);
     return;
   }
   if (parsed.type === "inline") {
+    refreshPresets("");
     adoptPreset(parsed.preset, {
       writeUrl: false,
       status: parsed.preset.name
@@ -620,6 +697,8 @@ async function loadFromLocation({ replaceNamedHash = true } = {}) {
   if (parsed.type === "named") {
     try {
       const preset = await fetchCatalogPreset(parsed.name);
+      if (request !== requestId) return;
+      refreshPresets("factory:" + parsed.name);
       adoptPreset(preset, {
         writeUrl: !replaceNamedHash,
         status: `Loaded library preset “${preset.name || parsed.name}”. Short link: #preset=${parsed.name}`,
@@ -630,8 +709,33 @@ async function loadFromLocation({ replaceNamedHash = true } = {}) {
   }
 }
 
-$("playBtn").addEventListener("click", play);
-$("pauseBtn").addEventListener("click", pause);
+function togglePlay() {
+  if (playing && !paused) pause();
+  else play().catch(err => { $("noteReadout").textContent = err.message; });
+}
+$("playBtn").addEventListener("click", togglePlay);
+if (hostMode) $("resetBtn").textContent = "Reset";
+
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(active) {
+  for (const tab of tabs) {
+    tab.tabIndex = active === tab ? 0 : -1;
+    tab.setAttribute("aria-selected", String(active === tab));
+    $(tab.getAttribute("aria-controls")).hidden = active !== tab;
+  }
+  active.closest(".controls").scrollTop = 0;
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", event => {
+    const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    selectTab(target);
+    target.focus();
+  });
+});
 $("resetBtn").addEventListener("click", reset);
 $("perturbBtn").addEventListener("click", perturb);
 $("copyLinkBtn").addEventListener("click", copyShareLink);
@@ -648,7 +752,15 @@ $("systemId").addEventListener("change", () => {
 function handleControlChange(event) {
   const el = event.target;
   if (!el.matches("input, select") || el.closest("[data-preset-ui]")) return;
-  applyAll();
+  // Mixer moves must not reset the density counters or seeded probability stream.
+  if (el.closest(".voice-range")) {
+    // Wait until the whole number is entered before enforcing paired limits.
+    if (event.type !== "change") return;
+    updateVoiceRanges(el);
+    applyMappingFromUI();
+  } else if (el.closest(".channel, .master")) applyAudioFromUI();
+  else if (el.id === "diagnostics") updateControls();
+  else applyAll();
   if (hostMode) publishPreset(false);
   else scheduleUrlSync();
 }
@@ -656,54 +768,61 @@ function handleControlChange(event) {
 document.addEventListener("input", handleControlChange);
 document.addEventListener("change", handleControlChange);
 
+$("prevPreset").onclick = () => stepPreset(-1);
+$("nextPreset").onclick = () => stepPreset(1);
+$("saveAsBtn").onclick = () => {
+  menu.open = true;
+  $("presetName").focus();
+  $("presetName").select();
+};
+document.addEventListener("click", e => {
+  if (!menu.contains(e.target) && e.target !== $("saveAsBtn")) menu.open = false;
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && menu.open) {
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  }
+});
+
 $("savePresetBtn").addEventListener("click", () => {
   try {
-    const name = saveLocalPreset($("presetName").value, capturePreset($("presetName").value.trim()));
-    refreshLocalSelect(name);
-    writeShareHash(capturePreset(name));
-    setPresetStatus(`Saved “${name}” on this browser. Copy link to share it with someone else.`);
+    const value = $("presetName").value.trim();
+    if (Object.hasOwn(listLocalPresets(), value) && !confirm(`Replace “${value}”?`)) return;
+    const name = saveLocalPreset(value, capturePreset(value));
+    refreshPresets("local:" + name);
+    if (!hostMode) writeShareHash(capturePreset(name));
+    menu.open = false;
+    setPresetStatus(`Saved “${name}” locally.`);
   } catch (err) {
     setPresetStatus(err.message);
   }
 });
 
-$("loadLocalBtn").addEventListener("click", () => {
-  const name = $("localSelect").value;
-  const all = listLocalPresets();
-  if (!name || !all[name]) {
-    setPresetStatus("Choose a locally saved preset first.");
-    return;
-  }
-  adoptPreset(all[name], { status: `Loaded “${name}” from this browser.` });
-});
-
-$("localSelect").addEventListener("change", () => {
-  const name = $("localSelect").value;
-  if (name) $("presetName").value = name;
-});
-
-$("deletePresetBtn").addEventListener("click", () => {
-  const name = $("localSelect").value || $("presetName").value.trim();
-  if (!name) {
-    setPresetStatus("Choose a local preset to delete.");
-    return;
-  }
+$("deletePresetBtn").onclick = () => {
+  if (!picker.value.startsWith("local:")) return;
+  const name = picker.value.slice(6);
+  if (!confirm(`Delete “${name}” from this browser?`)) return;
   deleteLocalPreset(name);
-  refreshLocalSelect();
-  setPresetStatus(`Deleted “${name}” from this browser.`);
-});
+  refreshPresets("");
+  menu.open = false;
+  setPresetStatus(`Deleted “${name}”.`);
+};
 
-$("catalogSelect").addEventListener("change", async () => {
-  const id = $("catalogSelect").value;
-  if (!id) return;
+picker.addEventListener("change", async () => {
+  const request = ++requestId;
+  const local = picker.value.startsWith("local:");
+  const id = picker.value.slice(local ? 6 : 8);
+  $("deletePresetBtn").disabled = !local;
   try {
-    const preset = await fetchCatalogPreset(id);
-    adoptPreset(preset, {
-      writeUrl: false,
-      status: `Loaded “${preset.name || id}”. Share: ${catalogUrl(id)}`,
-    });
-    history.replaceState(null, "", location.pathname + "#preset=" + encodeURIComponent(id));
+    const preset = local ? listLocalPresets()[id] : await fetchCatalogPreset(id);
+    if (request !== requestId) return;
+    if (!preset) throw new Error("Preset unavailable.");
+    adoptPreset(preset, { writeUrl: local });
+    setPresetStatus("");
+    if (!local && !hostMode) history.replaceState(null, "", location.pathname + "#preset=" + encodeURIComponent(id));
   } catch (err) {
+    refreshPresets("");
     setPresetStatus(err.message);
   }
 });
@@ -713,10 +832,10 @@ $("exportPresetBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(preset, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-    a.download = `${(preset.name || "chaos-preset").replace(/\s+/g, "-")}.json`;
+  a.download = `${(preset.name || "chaos-preset").replace(/\s+/g, "-")}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  setPresetStatus("Downloaded JSON. You can also drop a file into the repo as presets/name.json for a short #preset=name link.");
+  setPresetStatus("Downloaded preset JSON.");
 });
 
 $("importPresetBtn").addEventListener("click", () => $("importPresetFile").click());
@@ -729,6 +848,8 @@ $("importPresetFile").addEventListener("change", async () => {
     if (!preset || typeof preset !== "object" || !preset.params) {
       throw new Error("That file is not a chaos sequencer preset.");
     }
+    refreshPresets("");
+    menu.open = false;
     adoptPreset(preset, { status: `Imported “${preset.name || file.name}”.` });
   } catch (err) {
     setPresetStatus(err.message || "Could not import that file.");
@@ -743,13 +864,10 @@ window.addEventListener("hashchange", () => {
 
 window.addEventListener("keydown", (e) => {
   if (hostMode) return;
-  if (e.target.matches("input, select, textarea")) return;
+  if (e.target.matches("input, select, textarea, button, summary")) return;
   if (e.code === "Space") {
     e.preventDefault();
-    if (playing && !paused) pause();
-    else play().catch((err) => {
-      $("noteReadout").textContent = err.message || "Could not start playback.";
-    });
+    togglePlay();
   }
 });
 
@@ -762,6 +880,8 @@ function hudFrom(state) {
   $("hudY").textContent = state.y.toFixed(2);
   $("hudZ").textContent = state.z.toFixed(2);
   $("hudLobe").textContent = isA ? "A" : "B";
+  $("stateA").classList.toggle("active", isA);
+  $("stateB").classList.toggle("active", !isA);
   $("hudLobe").parentElement.className = isA ? "a" : "b";
 }
 
@@ -792,7 +912,7 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-refreshLocalSelect();
+refreshPresets();
 if (hostMode && window.__JUCE__?.backend) {
   document.body.classList.add("plugin-host");
   applyAll();
@@ -823,15 +943,8 @@ const locationLoad = loadFromLocation();
 try {
   const items = await catalogLoad;
   catalog = items;
-  const select = $("catalogSelect");
-  for (const item of items) {
-    const opt = document.createElement("option");
-    opt.value = item.id;
-    opt.textContent = item.name || item.id;
-    select.appendChild(opt);
-  }
   const parsed = parseLocation();
-  if (parsed.type === "named") select.value = parsed.name;
+  refreshPresets(parsed.type === "named" ? "factory:" + parsed.name : picker.value);
 } catch {
   // The app remains usable without the optional preset catalog.
 }

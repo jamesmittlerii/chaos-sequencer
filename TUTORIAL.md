@@ -17,6 +17,8 @@ The attractor never writes the audio waveform. If the music sounds unstructured,
 
 ## 1. First listen (five minutes)
 
+**Perform** controls harmony, rhythm, density and voice enables. In **Chaos**, choose the attractor and adjust its parameters, seeds, projection and lobe settings. **Sound** contains the browser synth mixer and modulation. **I/O** controls MIDI routing.
+
 1. Open [https://jamesmittlerii.github.io/chaos-sequencer/](https://jamesmittlerii.github.io/chaos-sequencer/).
 2. Leave every control at its default.
 3. Click **Play** (or press **Space**). Browsers require a click before audio starts.
@@ -37,7 +39,7 @@ What to look at:
 
 Let it run for 20–30 seconds before touching anything. The attractor often **lingers on one wing**, then switches. That sojourn-then-leap is the rhythm.
 
-**Pause** freezes audio and the clock. **Reset** returns to the seed `(x₀, y₀, z₀)` and clears the trail. Space toggles play/pause unless you are typing in a field.
+**Pause** freezes audio and the clock. **Stop & reset** returns to the seed `(x₀, y₀, z₀)` and clears the trail. Space toggles play/pause unless you are typing in a field.
 
 ---
 
@@ -48,7 +50,7 @@ The plot is a 2D projection of a 3D trajectory.
 - **X / Y** is the default. The vertical divider is `x = 0`, the lobe boundary.
 - **X / Z (butterfly)** is the classic Lorenz picture: two wings stacked in `z`.
 
-Switch the projection while it is playing. The music does not change; only the drawing does. If you lose the shape, you are looking at the transient from the origin — wait a couple of seconds, or hit **Reset** then **Play**.
+Switch the projection while it is playing. The music does not change; only the drawing does. If you lose the shape, you are looking at the transient from the origin — wait a couple of seconds, or hit **Stop & reset** then **Play**.
 
 The HUD line is the live state: time `t`, coordinates `x y z`, current lobe, event count, note count.
 
@@ -92,7 +94,7 @@ Under **Harmony**:
 
 Default is **C pentatonic minor**. That is a small palette, which is why the bass line feels coherent even though timing is irregular.
 
-Try this, one change at a time, then **Reset** and **Play** so you hear the sequence from the seed:
+Try this, one change at a time, then **Stop & reset** and **Play** so you hear the sequence from the seed:
 
 1. Keep pentatonic minor, change root to **A**. Same contour, different key.
 2. Switch scale to **chromatic**. More pitch chatter; the attractor has not changed, only the grid it is snapped to.
@@ -139,14 +141,11 @@ The attractor’s own clock is still irregular. Voice 1 average rate at default 
 
 To pull that toward a metronome:
 
-1. Check **quantize**.
-2. Pick a **grid**: 1/4, 1/8, 1/16, or triplets (eighth-note triplets: three per beat).
-3. Raise **timing influence** from `0` toward `1`.
-4. Set **BPM** to the grid you want.
+1. In **Perform**, raise **Quantization** above 0% to enable grid controls.
+2. Choose **1/4**, **1/8**, **1/16** or **triplets**.
+3. Set **Grid tempo (BPM)** in the browser. In the plugin, tempo follows the DAW.
 
-`timing influence = 0` is pure Lorenz time. `1` snaps onsets to the grid. Values in between lerp each event from chaotic time toward the nearest grid slot.
-
-A good first blend is influence around **0.6–0.75** at 1/8 and ~96 BPM. That is the bundled **Quantized grid** library preset.
+At 0% each event keeps its original timing. At 100% onsets snap to the nearest grid slot. Try **60–75%** at 1/8 and 96 BPM for a mix of both, or choose **Quantized grid** from the preset list.
 
 Quantize does not change *which* notes occur, only *when* they are scheduled. Two events that land on the same slot for one voice are collapsed so the mono synth does not stack.
 
@@ -180,15 +179,19 @@ All voices read the **same** Lorenz integration. They differ in *which geometric
 | 2 | Y maxima and minima | Faster inner melody | No |
 | 3 | Z threshold crossings | Percussive hits | No |
 
-Turn on **Voice 2** while voice 1 is playing. Y extrema happen twice per orbit around a wing, so this line is denser. It is the motion *inside* a lobe, not the jump *between* lobes.
+Under **Perform → Voices**, expand the range beneath each voice to edit its minimum and maximum octave (0–8) and duration (30–4000 ms). The Default preset uses a sine lead in octaves 3–4. For a higher melody, try 4–5. Set both duration values to 250 for a fixed quarter-second base note.
 
-Turn on **Voice 3**. It fires when `z` crosses the **Z threshold** (default 25). Those events sit higher on the butterfly and work well as short noise or square ticks.
+The attractor selects a register and duration within those ranges. **Chaos → Lobes** then shifts the register and scales the duration. For an exact 250 ms across both lobes, set both duration multipliers to 1. The synth release can still extend the audible tail.
+
+Turn on **Lead** while voice 1 is playing. Y extrema happen twice per orbit around a wing, so this line is denser. It is the motion *inside* a lobe, not the jump *between* lobes.
+
+Turn on **Percussion**. It fires when `z` crosses the **Percussion threshold (Z)** (default 25). Those events sit higher on the butterfly and work well as short noise or square ticks.
 
 Load the library preset **Three voices** if you want this mix already balanced: [trio](https://jamesmittlerii.github.io/chaos-sequencer/#preset=trio).
 
-Each voice has its own waveform. Voice 1 and 2 are monophonic (a new note ducks the previous). Voice 3 is allowed to overlap, which suits percussion.
+In **Sound → Synth mixer**, each voice has a waveform, level, mute and solo. Enable a voice in **Perform** before soloing it. Mute takes priority over solo. These controls affect the internal synth only. Voice 1 and 2 are monophonic (a new note ducks the previous). Voice 3 is allowed to overlap, which suits percussion.
 
-If the mix clips, lower **master** in Synth, or disable a voice, before you blame the mapping.
+If the mix clips, lower **Master volume** under **Sound → Synth mixer** or disable a voice.
 
 ---
 
@@ -217,8 +220,8 @@ Raise these after the sequence makes sense. They color the same notes; they do n
 The performance seed is the initial condition `(x₀, y₀, z₀)`, default `(0.1, 0, 0)`. Do not start at `(0, 0, 0)`: the origin is an equilibrium and the trajectory will not move.
 
 - Same seed + same parameters → same music. Always.
-- **Reset** rewinds to that seed.
-- **Perturb seed** adds `1e-6` to `x₀`. Play both versions from the start. They track for a while, then diverge. That is chaos, not a bug.
+- **Stop & reset** rewinds to that seed.
+- **Perturb seed & reset** adds `1e-6` to `x₀`. Play both versions from the start. They track for a while, then diverge. That is chaos, not a bug.
 
 `σ = 10`, `ρ = 28`, `β = 8/3` are the classic chaotic Lorenz parameters. Dropping `ρ` well below ~24 leaves the chaotic attractor; the “sequence” will change character or collapse. Treat `σ ρ β` as the *world* the music lives in, and the seed as *where you enter*.
 
@@ -228,7 +231,7 @@ The performance seed is the initial condition `(x₀, y₀, z₀)`, default `(0.
 
 ## 11. Guided recipes
 
-Each recipe assumes you start from **Reset** (or a fresh page load), then **Play**.
+Each recipe assumes you start from **Stop & reset** (or a fresh page load), then **Play**.
 
 ### A. Hear the lobes
 
@@ -239,14 +242,14 @@ Each recipe assumes you start from **Reset** (or a fresh page load), then **Play
 
 ### B. Make it denser without randomness
 
-1. Enable **Voice 2**.
+1. Enable **Lead**.
 2. Raise **simulation speed** to ~3.2.
-3. If it is still sparse, enable **Voice 3** and set Z threshold around 27.
+3. If it is still sparse, enable **Percussion** and set Z threshold around 27.
 
 ### C. Make it a pulse
 
-1. Enable quantize, grid **1/8**, BPM **96**.
-2. Timing influence **0.7**.
+1. Set **Quantization** to **70%**.
+2. Choose grid **1/8** and tempo **96 BPM**.
 3. Keep only voice 1 at first, then add voice 2.
 
 Or open [Quantized grid](https://jamesmittlerii.github.io/chaos-sequencer/#preset=quantized).
@@ -261,7 +264,7 @@ Or open [Quantized grid](https://jamesmittlerii.github.io/chaos-sequencer/#prese
 
 1. Choose root **D**, scale **minor**, enable all three voices.
 2. Name it `night pad`, click **Save** (this browser only).
-3. Click **Copy link** and send that URL. The other person does not need your local save.
+3. Click **••• → Copy link** and send that URL. The other person does not need your local save.
 
 ---
 
@@ -293,7 +296,7 @@ To add one: save `presets/my-pad.json`, list `{ "id": "my-pad", "name": "My pad"
 
 ### Saved on this browser
 
-**Save** / **Load** / **Delete** use `localStorage`. They do not upload anywhere. Clearing site data deletes them. To move a local preset to another machine, **Copy link** or **Export JSON**.
+Choose **Save…**, enter a name and select **Save locally**. Pick it from **My presets** to reload it. Use the arrows to step through factory and local presets. The **•••** menu contains **Delete local**, **Copy link**, and JSON import and export. Local presets use `localStorage`. They do not upload anywhere. Clearing site data deletes them. To move a local preset to another machine, **Copy link** or **Export JSON**.
 
 **Import JSON** loads a file you (or someone) exported. The object looks like `{ "v": 1, "name": "…", "params": { … } }`.
 
@@ -355,7 +358,7 @@ You are aiming for a **recognizable relationship** between the figure-eight on t
 
 - Lobe jumps line up with voice-1 attacks.
 - Teal and ember sound like two related places, not two random patches.
-- Repeating **Play** from **Reset** repeats the piece.
+- Repeating **Play** from **Stop & reset** repeats the piece.
 - A tiny seed perturb eventually yields a different piece.
 
 If you cannot hear that relationship, solo voice 1, use pentatonic minor, leave quantize off, and watch X crossings on the X/Z plot until the clicks in the diagnostic table match the notes in your ears. Add the rest only after that lock-in is obvious.
