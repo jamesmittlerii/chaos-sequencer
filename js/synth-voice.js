@@ -18,7 +18,6 @@ export class SynthVoice {
     this.setConfig(config);
     this._noise = null;
     this._active = [];
-    this._monoGain = null;
   }
 
   setConfig(config = {}) {
@@ -44,7 +43,11 @@ export class SynthVoice {
     const cutoff = note.filter ?? this.cutoff;
     const pan = note.pan ?? 0;
     const freq = note.frequency ?? midiToFreq(note.midi);
-    const stopAt = when + duration + this.release + 0.02;
+    const attackEnd = when + Math.max(0.005, this.attack);
+    const decayEnd = attackEnd + Math.max(0.005, this.decay);
+    const relStart = Math.max(decayEnd, when + duration);
+    const releaseEnd = relStart + Math.max(0.02, this.release);
+    const stopAt = releaseEnd + 0.02;
 
     if (this.mono) this._releaseActive(when);
 
@@ -57,23 +60,25 @@ export class SynthVoice {
     const peak = amp;
     const sustainLevel = peak * this.sustain;
     gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), when + Math.max(0.005, this.attack));
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), attackEnd);
     gain.gain.exponentialRampToValueAtTime(
       Math.max(0.0002, sustainLevel),
-      when + Math.max(0.005, this.attack) + Math.max(0.005, this.decay),
+      decayEnd,
     );
-    const relStart = Math.max(when + this.attack + this.decay, when + duration);
     gain.gain.setValueAtTime(Math.max(0.0002, sustainLevel), relStart);
-    gain.gain.exponentialRampToValueAtTime(0.0001, relStart + Math.max(0.02, this.release));
+    gain.gain.exponentialRampToValueAtTime(0.0001, releaseEnd);
 
     const panner = ctx.createStereoPanner();
     panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), when);
 
+    // Fade independently so a scheduled retrigger never rewrites the ADSR ramp.
+    const gate = ctx.createGain();
     filter.connect(gain);
-    gain.connect(panner);
+    gain.connect(gate);
+    gate.connect(panner);
     panner.connect(this.destination);
 
-    const nodes = { filter, gain, panner, stopAt };
+    const nodes = { filter, gain, gate, panner, stopAt, fadeStart: Infinity };
 
     if (waveform === "noise") {
       const src = ctx.createBufferSource();
@@ -122,15 +127,16 @@ export class SynthVoice {
 
   _releaseActive(when) {
     for (const n of this._active) {
-      if (n.stopAt > when) {
-        try {
-          n.gain.gain.cancelScheduledValues(when);
-          n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), when);
-          n.gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.03);
-        } catch {
-          /* already stopped */
-        }
-      }
+      if (n.fadeStart <= when || n.stopAt <= when) continue;
+      // Stop can arrive before a lookahead-scheduled transition.
+      if (n.fadeStart < Infinity) n.gate.gain.cancelScheduledValues(when);
+      n.fadeStart = when;
+      const end = Math.min(when + 0.015, n.stopAt);
+      n.gate.gain.setValueAtTime(1, when);
+      n.gate.gain.linearRampToValueAtTime(0, end);
+      n.stopAt = end;
+      n.src.stop(end);
+      n.mod?.stop(end);
     }
   }
 
@@ -158,17 +164,7 @@ export class SynthVoice {
   }
 
   stop() {
-    const now = this.ctx.currentTime;
-    for (const n of this._active) {
-      try {
-        n.gain.gain.cancelScheduledValues(now);
-        n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), now);
-        n.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-        n.src.stop(now + 0.06);
-      } catch {
-        /* ignore */
-      }
-    }
+    this._releaseActive(this.ctx.currentTime);
     this._active = [];
   }
 }

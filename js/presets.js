@@ -10,7 +10,16 @@
  * Browser-local names are stored in localStorage and are not shareable.
  */
 
+const mixerDefaults = Object.fromEntries([1, 2, 3].flatMap(i => [
+  [`voice${i}Level`, 1], [`voice${i}Mute`, false], [`voice${i}Solo`, false],
+]));
+
+const voiceRangeIds = [1, 2, 3].flatMap(i => [
+  `voice${i}OctaveMin`, `voice${i}OctaveMax`, `voice${i}DurationMinMs`, `voice${i}DurationMaxMs`,
+]);
+
 export const CONTROL_IDS = [
+  ...voiceRangeIds,
   "systemId",
   "dt",
   "speed",
@@ -51,6 +60,7 @@ export const CONTROL_IDS = [
   "voice2Wave",
   "voice3Enable",
   "voice3Wave",
+  ...Object.keys(mixerDefaults),
   "internalAudio",
   "midiEnable",
   "midiChannel1",
@@ -94,7 +104,15 @@ export function capturePreset(name = "") {
 
 export function applyPresetToDom(preset) {
   const params = normalizePreset(preset).params;
-  for (const [id, value] of Object.entries(params)) {
+  // Older presets used the original lead register before the softer startup patch.
+  params.voice2OctaveMin ??= 4;
+  params.voice2OctaveMax ??= 6;
+  for (const id of voiceRangeIds) {
+    params[id] ??= document.getElementById(id)?.defaultValue;
+  }
+  // A disabled legacy checkbox overrides any stored slider value.
+  if (!params.quantize) params.timingInfluence = 0;
+  for (const [id, value] of Object.entries({ ...mixerDefaults, ...params })) {
     if (id === "attractorParams") continue;
     setControlValue(id, value);
   }

@@ -201,27 +201,27 @@ void ChaosEngine::rebuildVoices()
 {
     const uint32_t seed = hashSeed (config_.x0, config_.y0, config_.z0);
     voices_.clear();
-    auto add = [&] (const char* id, const char* name, bool enabled, int channel,
-                    std::initializer_list<const char*> types, int octLo, int octHi, double dLo, double dHi)
+    auto add = [&] (const char* id, const char* name, const VoiceConfig& settings,
+                    std::initializer_list<const char*> types)
     {
         VoiceRuntime voice;
         voice.id = id;
         voice.name = name;
-        voice.enabled = enabled;
-        voice.channel = std::clamp (channel, 1, 16);
+        voice.enabled = settings.enabled;
+        voice.channel = std::clamp (settings.channel, 1, 16);
         for (const char* type : types)
             voice.eventTypes.emplace_back (type);
-        voice.octaveLo = octLo;
-        voice.octaveHi = octHi;
-        voice.durationLo = dLo;
-        voice.durationHi = dHi;
+        voice.octaveLo = settings.octaveMin;
+        voice.octaveHi = settings.octaveMax;
+        voice.durationLo = settings.durationMinMs / 1000.0;
+        voice.durationHi = settings.durationMaxMs / 1000.0;
         voice.count = 0;
         voice.rng = seed ^ hashString (voice.id);
         voices_.push_back (std::move (voice));
     };
-    add ("voice-1", "Bass", config_.voice1.enabled, config_.voice1.channel, { "x-crossing" }, 2, 4, 0.18, 0.72);
-    add ("voice-2", "Lead", config_.voice2.enabled, config_.voice2.channel, { "y-max", "y-min" }, 4, 6, 0.06, 0.32);
-    add ("voice-3", "Perc", config_.voice3.enabled, config_.voice3.channel, { "z-threshold" }, 3, 5, 0.04, 0.11);
+    add ("voice-1", "Bass", config_.voice1, { "x-crossing" });
+    add ("voice-2", "Lead", config_.voice2, { "y-max", "y-min" });
+    add ("voice-3", "Perc", config_.voice3, { "z-threshold" });
 }
 
 void ChaosEngine::resetTrajectory()

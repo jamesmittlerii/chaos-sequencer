@@ -23,6 +23,8 @@ struct LobeConfig {
 struct VoiceConfig {
     bool enabled = false;
     int channel = 1;
+    int octaveMin = 2, octaveMax = 4;
+    int durationMinMs = 180, durationMaxMs = 720;
 };
 
 /** Musical setup. Mirrors a website preset, minus the synth. */
@@ -51,8 +53,8 @@ struct Config {
     double customThreshold = 0;
     double zThreshold = 25;
     VoiceConfig voice1 { true, 1 };
-    VoiceConfig voice2 { false, 2 };
-    VoiceConfig voice3 { false, 10 };
+    VoiceConfig voice2 { false, 2, 4, 6, 60, 320 };
+    VoiceConfig voice3 { false, 10, 3, 5, 40, 110 };
     double modulatePan = 0;
 
     static Config websiteDefault();

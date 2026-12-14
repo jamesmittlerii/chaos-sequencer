@@ -54,6 +54,13 @@ export class Sequencer {
     return chaotic * (1 - influence) + quantized * influence;
   }
 
+  /** Maximum amount nearest-grid blending can move an onset backward. */
+  get anticipation() {
+    if (!this.quantize) return 0;
+    const grid = (60 / Math.max(20, this.bpm)) * (GRID_DIVISIONS[this.grid] ?? 0.5);
+    return grid * 0.5 * Math.max(0, Math.min(1, this.timingInfluence));
+  }
+
   quantizeTime(audioTime) {
     const beat = 60 / Math.max(20, this.bpm);
     const division = GRID_DIVISIONS[this.grid] ?? 0.5;
