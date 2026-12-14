@@ -32,12 +32,12 @@
             <button class="danger" id="deletePresetBtn" disabled>Delete local</button>
             <button id="exportPresetBtn">Export JSON</button>
             <button id="importPresetBtn">Import JSON</button>
-            <input type="file" id="importPresetFile" accept="application/json,.json" hidden />
+            <input type="file" id="importPresetFile" aria-labelledby="importPresetBtn" accept="application/json,.json" hidden />
             <button class="browser-only" id="copyLinkBtn">Copy link</button>
           </div>
         </details>
       </div>
-      <p class="preset-status" role="status" id="presetStatus"></p>
+      <output class="preset-status" id="presetStatus"></output>
     </header>
 
     <div class="stage">
@@ -78,7 +78,7 @@
           <details class="panel" open>
             <summary>Rhythm</summary>
             <div class="row">
-              <input type="checkbox" id="quantize" hidden />
+              <input type="checkbox" id="quantize" aria-label="Quantize timing" hidden />
               <div class="field">
                 <label class="lbl" for="grid">grid</label>
                 <select id="grid">

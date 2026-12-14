@@ -15,14 +15,15 @@ export const GRID_DIVISIONS = {
 };
 
 export class Sequencer {
+  audioStart = 0;
+  occupied = new Set();
+
   constructor(options = {}) {
     this.bpm = options.bpm ?? 90;
     this.grid = options.grid ?? "1/8";
     this.quantize = options.quantize ?? false;
     this.timingInfluence = options.timingInfluence ?? 0;
     this.speed = options.speed ?? 1.2;
-    this.audioStart = 0;
-    this.occupied = new Set();
   }
 
   setConfig(config = {}) {

@@ -24,29 +24,30 @@ const VOICE_COLORS = {
 };
 
 export class Visualizer {
+  projection = "xy";
+  points = [];
+  events = [];
+  notes = [];
+  maxPoints = 4500;
+  maxEvents = 120;
+  maxNotes = 240;
+  playbackT = 0;
+  systemLabel = "Lorenz";
+  viewBounds = { x: [-25, 25], y: [-32, 32], z: [0, 52] };
+  xCenter = 0;
+  current = null;
+  visiblePoints = [];
+  visibleEvents = [];
+  viewYaw = 0;
+  viewPitch = 0;
+  dragPointer = null;
+  dpr = 1;
+
   constructor({ attractor, timeline }) {
     this.attractorCanvas = attractor;
     this.timelineCanvas = timeline;
     this.actx = attractor.getContext("2d");
     this.tctx = timeline.getContext("2d");
-    this.projection = "xy";
-    this.points = [];
-    this.events = [];
-    this.notes = [];
-    this.maxPoints = 4500;
-    this.maxEvents = 120;
-    this.maxNotes = 240;
-    this.playbackT = 0;
-    this.systemLabel = "Lorenz";
-    this.viewBounds = { x: [-25, 25], y: [-32, 32], z: [0, 52] };
-    this.xCenter = 0;
-    this.current = null;
-    this.visiblePoints = [];
-    this.visibleEvents = [];
-    this.viewYaw = 0;
-    this.viewPitch = 0;
-    this.dragPointer = null;
-    this.dpr = 1;
     this._bindRotationControls();
     this._resize();
     window.addEventListener("resize", () => this._resize());

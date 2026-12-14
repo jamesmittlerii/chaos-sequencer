@@ -142,23 +142,26 @@ function voiceMapping(i) {
   };
 }
 
+function normalizeVoiceRange(prefix, edited, unit = "") {
+  const low = $(prefix + "Min" + unit);
+  const high = $(prefix + "Max" + unit);
+  for (const input of [low, high]) {
+    const value = Math.round(Number(input.value || input.defaultValue));
+    input.value = Math.max(+input.min, Math.min(+input.max, value));
+  }
+  if (+low.value > +high.value) {
+    if (edited === high) low.value = high.value;
+    else high.value = low.value;
+  }
+  return low.value === high.value ? low.value : low.value + "–" + high.value;
+}
+
 function updateVoiceRanges(edited) {
   for (const i of [1, 2, 3]) {
     const prefix = `voice${i}`;
-    function pair(kind, unit = "") {
-      const low = $(prefix + kind + "Min" + unit);
-      const high = $(prefix + kind + "Max" + unit);
-      for (const input of [low, high]) {
-        const value = Math.round(Number(input.value || input.defaultValue));
-        input.value = Math.max(+input.min, Math.min(+input.max, value));
-      }
-      if (+low.value > +high.value) {
-        if (edited === high) low.value = high.value;
-        else high.value = low.value;
-      }
-      return low.value === high.value ? low.value : low.value + "–" + high.value;
-    }
-    $(prefix + "Range").textContent = `Octaves ${pair("Octave")} · ${pair("Duration", "Ms")} ms`;
+    const octaves = normalizeVoiceRange(prefix + "Octave", edited);
+    const duration = normalizeVoiceRange(prefix + "Duration", edited, "Ms");
+    $(prefix + "Range").textContent = `Octaves ${octaves} · ${duration} ms`;
   }
 }
 
