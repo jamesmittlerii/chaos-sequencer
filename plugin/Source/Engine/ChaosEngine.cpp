@@ -8,11 +8,17 @@
 #include <cmath>
 #include <cstdio>
 #include <unordered_map>
+#include <utility>
 
 namespace lorenz {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
+bool midiEventBefore (const MidiEvent& a, const MidiEvent& b)
+{
+    // Release the old note before retriggering at the same timestamp.
+    return std::pair { a.time, a.kind == MidiEvent::Kind::noteOn }
+         < std::pair { b.time, b.kind == MidiEvent::Kind::noteOn };
+}
 
 double clamp (double v, double lo, double hi)
 {
@@ -21,7 +27,7 @@ double clamp (double v, double lo, double hi)
 
 double normalize (double value, double lo, double hi)
 {
-    if (hi == lo)
+    if (hi <= lo)
         return 0.5;
     return clamp ((value - lo) / (hi - lo), 0.0, 1.0);
 }
@@ -148,7 +154,7 @@ Config Config::websiteDefault()
 void ChaosEngine::setConfig (const Config& config, bool reset)
 {
     const bool systemChanged = config.systemId != config_.systemId;
-    if (config.speed != config_.speed)
+    if (std::islessgreater (config.speed, config_.speed))
     {
         speedAnchorTime_ = simulationToAudio (state_.t);
         speedAnchorSimulation_ = state_.t;
@@ -305,7 +311,7 @@ void ChaosEngine::pushAnalyzer (const State& state, bool emit, std::vector<Chaos
         return;
     }
 
-    const double dt = state.t - prev_.t == 0 ? 1e-9 : state.t - prev_.t;
+    const double dt = state.t > prev_.t ? state.t - prev_.t : 1e-9;
     const double velocity = hypot3 (state.x - prev_.x, state.y - prev_.y, state.z - prev_.z) / dt;
     const double distance = hypot3 (state.x, state.y, state.z);
     State curr = state;
@@ -338,14 +344,12 @@ void ChaosEngine::pushAnalyzer (const State& state, bool emit, std::vector<Chaos
 
     auto crossing = [&] (double a, double b, double threshold, char axis, const char* type)
     {
-        if (a == threshold && b == threshold)
-            return;
         const bool up = a < threshold && b >= threshold;
         const bool down = a > threshold && b <= threshold;
         if (! up && ! down)
             return;
-        const double denom = b - a;
-        const double frac = denom == 0 ? 0 : (threshold - a) / denom;
+        // A crossing requires distinct endpoints.
+        const double frac = (threshold - a) / (b - a);
         State sample = curr;
         sample.x = prev_.x + (curr.x - prev_.x) * frac;
         sample.y = prev_.y + (curr.y - prev_.y) * frac;
@@ -367,8 +371,6 @@ void ChaosEngine::pushAnalyzer (const State& state, bool emit, std::vector<Chaos
 
     auto extremum = [&] (double dPrev, double dCurr, char axis)
     {
-        if (dPrev == 0 || dCurr == 0)
-            return;
         const bool isMax = dPrev > 0 && dCurr < 0;
         const bool isMin = dPrev < 0 && dCurr > 0;
         if (! isMax && ! isMin)
@@ -424,8 +426,8 @@ ChaosEngine::Note ChaosEngine::mapNote (int voiceIndex, const ChaosEvent& event)
     const int register_ = voice.octaveLo + static_cast<int> (std::lround (distNorm * octaves)) + lobe.octaveOffset;
     const int rootMidi = (0 + 1) * 12 + noteIndex (config_.root);
     const int midi = static_cast<int> (clamp (rootMidi + register_ * 12 + interval, 12, 108));
-    const double velocityScale = lobe.velocityScale == 0 ? 1 : lobe.velocityScale;
-    const double durationScale = lobe.durationScale == 0 ? 1 : lobe.durationScale;
+    const double velocityScale = std::fpclassify (lobe.velocityScale) == FP_ZERO ? 1 : lobe.velocityScale;
+    const double durationScale = std::fpclassify (lobe.durationScale) == FP_ZERO ? 1 : lobe.durationScale;
     const double velocity = clamp ((0.15 + zNorm * (0.95 - 0.15)) * velocityScale, 0.01, 1);
     const double duration = clamp ((voice.durationHi - velNorm * (voice.durationHi - voice.durationLo)) * durationScale, 0.03, 4);
     const double xNorm = normalize (event.x, system.bounds.x0, system.bounds.x1);
@@ -590,12 +592,7 @@ bool ChaosEngine::renderTo (double endAudio, int maxSteps, std::vector<MidiEvent
             }
         }
         cursor_ = reached;
-        std::sort (midi.begin(), midi.end(), [] (const MidiEvent& a, const MidiEvent& b)
-        {
-            if (a.time != b.time)
-                return a.time < b.time;
-            return a.kind == MidiEvent::Kind::noteOff && b.kind != MidiEvent::Kind::noteOff;
-        });
+        std::sort (midi.begin(), midi.end(), midiEventBefore);
         return false;
     }
 
@@ -639,12 +636,7 @@ bool ChaosEngine::renderTo (double endAudio, int maxSteps, std::vector<MidiEvent
         }
     }
     cursor_ = endAudio;
-    std::sort (midi.begin(), midi.end(), [] (const MidiEvent& a, const MidiEvent& b)
-    {
-        if (a.time != b.time)
-            return a.time < b.time;
-        return a.kind == MidiEvent::Kind::noteOff && b.kind != MidiEvent::Kind::noteOff;
-    });
+    std::sort (midi.begin(), midi.end(), midiEventBefore);
     return true;
 }
 

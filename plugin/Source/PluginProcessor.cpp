@@ -39,7 +39,7 @@ bool flag (const juce::var& obj, const char* key, bool fallback)
         return static_cast<bool> (value);
     if (value.isString())
         return value.toString() == "true" || value.toString() == "1";
-    return static_cast<double> (value) != 0;
+    return std::fpclassify (static_cast<double> (value)) != FP_ZERO;
 }
 
 juce::String text (const juce::var& obj, const char* key, const juce::String& fallback)
