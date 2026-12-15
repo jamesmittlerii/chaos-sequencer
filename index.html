@@ -42,7 +42,14 @@
 
     <div class="stage">
       <section class="viz">
-        <canvas id="attractor"></canvas>
+        <div class="attractor-view">
+          <canvas id="attractor"></canvas>
+          <div class="projection-switch" role="group" aria-label="Attractor projection">
+            <input type="hidden" id="projection" value="xy" />
+            <button type="button" data-view="xy" aria-pressed="true">X/Y</button>
+            <button type="button" data-view="xz" aria-pressed="false">X/Z</button>
+          </div>
+        </div>
         <div>
           <div class="hud">
             <span class="a">Lobe <b id="hudLobe">—</b></span>
@@ -75,77 +82,111 @@
               </div>
             </div>
           </details>
-          <details class="panel" open>
-            <summary>Rhythm</summary>
-            <div class="row">
-              <input type="checkbox" id="quantize" aria-label="Quantize timing" hidden />
+          <details class="panel">
+            <summary>Lobes (musical states)</summary>
+            <div class="row lobes">
+              <strong id="stateA">Lobe A</strong>
+              <strong id="stateB">Lobe B</strong>
               <div class="field">
-                <label class="lbl" for="grid">grid</label>
-                <select id="grid">
-                  <option value="1/4">1/4</option>
-                  <option value="1/8" selected>1/8</option>
-                  <option value="1/16">1/16</option>
-                  <option value="triplets">triplets</option>
+                <label class="lbl" for="lobeAOctave">A octave</label>
+                <input type="range" id="lobeAOctave" min="-2" max="2" step="1" value="0" />
+                <output id="lobeAOctaveOut">0</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeBOctave">B octave</label>
+                <input type="range" id="lobeBOctave" min="-2" max="2" step="1" value="1" />
+                <output id="lobeBOctaveOut">1</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeAVel">A velocity</label>
+                <input type="range" id="lobeAVel" min="0.2" max="2" step="0.05" value="0.85" />
+                <output id="lobeAVelOut">0.85</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeBVel">B velocity</label>
+                <input type="range" id="lobeBVel" min="0.2" max="2" step="0.05" value="1.15" />
+                <output id="lobeBVelOut">1.15</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeADur">A duration</label>
+                <input type="range" id="lobeADur" min="0.3" max="2.5" step="0.05" value="1.2" />
+                <output id="lobeADurOut">1.20</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeBDur">B duration</label>
+                <input type="range" id="lobeBDur" min="0.3" max="2.5" step="0.05" value="0.8" />
+                <output id="lobeBDurOut">0.80</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeAPan">A pan</label>
+                <input type="range" id="lobeAPan" min="-1" max="1" step="0.05" value="-0.35" />
+                <output id="lobeAPanOut">-0.35</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeBPan">B pan</label>
+                <input type="range" id="lobeBPan" min="-1" max="1" step="0.05" value="0.35" />
+                <output id="lobeBPanOut">0.35</output>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeAScale">A scale override</label>
+                <select id="lobeAScale"></select>
+              </div>
+              <div class="field">
+                <label class="lbl" for="lobeBScale">B scale override</label>
+                <select id="lobeBScale"></select>
+              </div>
+            </div>
+            <details>
+              <summary>Advanced · degree weights</summary>
+              <div class="row">
+              <div class="field">
+                <label class="lbl" for="lobeAWeights">A degree weights</label>
+                <select id="lobeAWeights">
+                  <option value="even">Even</option>
+                  <option value="tonic" selected>Tonic-heavy</option>
+                  <option value="color">Color tones</option>
                 </select>
               </div>
               <div class="field">
-                <label class="lbl" for="bpm">Grid tempo (BPM)<span class="plugin-only">From DAW</span></label>
-                <input type="range" id="bpm" min="40" max="180" step="1" value="92" />
-                <output id="bpmOut">92</output>
+                <label class="lbl" for="lobeBWeights">B degree weights</label>
+                <select id="lobeBWeights">
+                  <option value="even" selected>Even</option>
+                  <option value="tonic">Tonic-heavy</option>
+                  <option value="color">Color tones</option>
+                </select>
               </div>
-              <div class="field span2">
-                <label class="lbl" for="timingInfluence">Quantization · chaos → grid</label>
-                <input type="range" id="timingInfluence" min="0" max="1" step="0.01" value="0" />
-                <output id="timingInfluenceOut">0%</output>
               </div>
-              <div class="field span2">
-                <label class="lbl" for="speed">Simulation speed · attractor motion</label>
+            </details>
+          </details>
+          <details class="panel" open>
+            <summary>Rhythm</summary>
+            <div class="rhythm">
+              <input type="checkbox" id="quantize" aria-label="Quantize timing" hidden />
+              <div class="field">
+                <label class="lbl" for="speed">Simulation speed</label>
                 <input type="range" id="speed" min="0.2" max="6" step="0.05" value="2.6" />
                 <output id="speedOut">2.60</output>
               </div>
-            </div>
-          </details>
-          <details class="panel" open>
-            <summary>Density</summary>
-            <div class="row">
               <div class="field">
-                <label class="lbl" for="densityMode">mode</label>
-                <select id="densityMode">
-                  <option value="all">Every event</option>
-                  <option value="nth">Every Nth</option>
-                  <option value="probability">Probability</option>
-                  <option value="velocity-threshold">Velocity threshold</option>
-                  <option value="custom-threshold">Custom threshold</option>
-                </select>
+                <label class="lbl" for="timingInfluence">Quantization</label>
+                <input type="range" id="timingInfluence" min="0" max="1" step="0.01" value="0" />
+                <output id="timingInfluenceOut">0%</output>
               </div>
-              <div class="field">
-                <label class="lbl" for="nth">Play every Nth event</label>
-                <input type="range" id="nth" min="1" max="8" step="1" value="1" />
-                <output id="nthOut">1</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="probability">probability</label>
-                <input type="range" id="probability" min="0" max="1" step="0.01" value="1" />
-                <output id="probabilityOut">1.00</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="velocityThreshold">velocity min</label>
-                <input type="range" id="velocityThreshold" min="0" max="80" step="0.5" value="0" />
-                <output id="velocityThresholdOut">0</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="customMetric">custom metric</label>
-                <select id="customMetric">
-                  <option value="distance">distance</option>
-                  <option value="velocity">velocity</option>
-                  <option value="z">z</option>
-                  <option value="y">|y|</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="lbl" for="customThreshold">custom min</label>
-                <input type="range" id="customThreshold" min="0" max="50" step="0.5" value="0" />
-                <output id="customThresholdOut">0</output>
+              <div class="grid-tempo">
+                <div class="field">
+                  <label class="lbl" for="grid">Grid</label>
+                  <select id="grid">
+                    <option value="1/4">1/4</option>
+                    <option value="1/8" selected>1/8</option>
+                    <option value="1/16">1/16</option>
+                    <option value="triplets">triplets</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="lbl" for="bpm">Tempo<span class="plugin-only">From DAW</span></label>
+                  <input type="range" id="bpm" min="40" max="180" step="1" value="92" />
+                  <output id="bpmOut">92 BPM</output>
+                </div>
               </div>
             </div>
           </details>
@@ -214,113 +255,7 @@
                 <input type="range" id="dt" min="0.0005" max="0.03" step="0.0005" value="0.01" />
                 <output id="dtOut">0.0100</output>
               </div>
-              <div class="field">
-                <label class="lbl" for="projection">projection</label>
-                <select id="projection">
-                  <option value="xy">X / Y</option>
-                  <option value="xz">X / Z</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="lbl" for="x0">x₀ seed</label>
-                <input type="number" id="x0" step="0.000001" value="0.1" />
-              </div>
-              <div class="field">
-                <label class="lbl" for="y0">y₀ seed</label>
-                <input type="number" id="y0" step="0.000001" value="0" />
-              </div>
-              <div class="field">
-                <label class="lbl" for="z0">z₀ seed</label>
-                <input type="number" id="z0" step="0.000001" value="0" />
-              </div>
-              <button id="perturbBtn" title="Add 0.000001 to the X seed and reset playback">Perturb seed &amp; reset</button>
             </div>
-          </details>
-          <details class="panel" open>
-            <summary>Lobes (musical states)</summary>
-            <div class="row lobes">
-              <strong id="stateA">Lobe A</strong>
-              <strong id="stateB">Lobe B</strong>
-              <div class="field">
-                <label class="lbl" for="lobeAOctave">A octave</label>
-                <input type="range" id="lobeAOctave" min="-2" max="2" step="1" value="0" />
-                <output id="lobeAOctaveOut">0</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeBOctave">B octave</label>
-                <input type="range" id="lobeBOctave" min="-2" max="2" step="1" value="1" />
-                <output id="lobeBOctaveOut">1</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeAVel">A velocity</label>
-                <input type="range" id="lobeAVel" min="0.2" max="2" step="0.05" value="0.85" />
-                <output id="lobeAVelOut">0.85</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeBVel">B velocity</label>
-                <input type="range" id="lobeBVel" min="0.2" max="2" step="0.05" value="1.15" />
-                <output id="lobeBVelOut">1.15</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeADur">A duration</label>
-                <input type="range" id="lobeADur" min="0.3" max="2.5" step="0.05" value="1.2" />
-                <output id="lobeADurOut">1.20</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeBDur">B duration</label>
-                <input type="range" id="lobeBDur" min="0.3" max="2.5" step="0.05" value="0.8" />
-                <output id="lobeBDurOut">0.80</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeAPan">A pan</label>
-                <input type="range" id="lobeAPan" min="-1" max="1" step="0.05" value="-0.35" />
-                <output id="lobeAPanOut">-0.35</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeBPan">B pan</label>
-                <input type="range" id="lobeBPan" min="-1" max="1" step="0.05" value="0.35" />
-                <output id="lobeBPanOut">0.35</output>
-              </div>
-              <div class="field browser-only">
-                <label class="lbl" for="lobeAFilter">A filter</label>
-                <input type="range" id="lobeAFilter" min="200" max="6000" step="10" value="900" />
-                <output id="lobeAFilterOut">900</output>
-              </div>
-              <div class="field browser-only">
-                <label class="lbl" for="lobeBFilter">B filter</label>
-                <input type="range" id="lobeBFilter" min="200" max="6000" step="10" value="2400" />
-                <output id="lobeBFilterOut">2400</output>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeAScale">A scale override</label>
-                <select id="lobeAScale"></select>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeBScale">B scale override</label>
-                <select id="lobeBScale"></select>
-              </div>
-            </div>
-            <details>
-              <summary>Advanced · degree weights</summary>
-              <div class="row">
-              <div class="field">
-                <label class="lbl" for="lobeAWeights">A degree weights</label>
-                <select id="lobeAWeights">
-                  <option value="even">Even</option>
-                  <option value="tonic" selected>Tonic-heavy</option>
-                  <option value="color">Color tones</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="lbl" for="lobeBWeights">B degree weights</label>
-                <select id="lobeBWeights">
-                  <option value="even" selected>Even</option>
-                  <option value="tonic">Tonic-heavy</option>
-                  <option value="color">Color tones</option>
-                </select>
-              </div>
-              </div>
-            </details>
           </details>
         </section>
         <section role="tabpanel" id="page2" aria-labelledby="tab2" hidden>

@@ -100,6 +100,22 @@ function mockAudioContext() {
   };
 }
 
+test("both lobes use the synth cutoff plus modulation from Z", () => {
+  const voice = new SynthVoice(mockAudioContext(), {}, { cutoff: 1350, mono: false });
+  for (const depth of [0, 0.5]) {
+    const engine = makeEngine();
+    engine.modulateFilter = depth;
+    const notes = noteOns(engine.render(0, 16)).map(event => event.note);
+    assert.deepEqual(new Set(notes.map(note => note.lobe)), new Set(["A", "B"]));
+    const [low, high] = engine.bounds.z;
+    for (const note of notes) {
+      const z = Math.max(0, Math.min(1, (note.source.z - low) / (high - low)));
+      const sound = voice.play(note, 1);
+      assert.equal(sound.filter.frequency.events[0][1], 1350 + z * depth * 4200);
+    }
+  }
+});
+
 test("snare mixes a falling drumhead tone with a longer filtered noise tail", () => {
   const voice = new SynthVoice(mockAudioContext(), {}, { waveform: "snare", mono: false });
   const hit = duration => voice.play({ duration, midi: 60, velocity: 0.8 }, 1);

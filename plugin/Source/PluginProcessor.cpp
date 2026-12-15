@@ -55,14 +55,12 @@ void readLobe (lorenz::LobeConfig& lobe, const juce::var& params, const char* pr
     const auto vel = juce::String (prefix) + "Vel";
     const auto dur = juce::String (prefix) + "Dur";
     const auto pan = juce::String (prefix) + "Pan";
-    const auto filter = juce::String (prefix) + "Filter";
     const auto scale = juce::String (prefix) + "Scale";
     const auto weights = juce::String (prefix) + "Weights";
     lobe.octaveOffset = integer (params, oct.toRawUTF8(), lobe.octaveOffset);
     lobe.velocityScale = number (params, vel.toRawUTF8(), lobe.velocityScale);
     lobe.durationScale = number (params, dur.toRawUTF8(), lobe.durationScale);
     lobe.pan = number (params, pan.toRawUTF8(), lobe.pan);
-    lobe.filter = number (params, filter.toRawUTF8(), lobe.filter);
     lobe.scale = text (params, scale.toRawUTF8(), lobe.scale).toStdString();
     lobe.weights = text (params, weights.toRawUTF8(), juce::String (lobe.weights)).toStdString();
 }
@@ -157,8 +155,6 @@ juce::String LorenzAudioProcessor::presetFromConfig (const lorenz::Config& sourc
     params->setProperty ("lobeBDur", source.lobeB.durationScale);
     params->setProperty ("lobeAPan", source.lobeA.pan);
     params->setProperty ("lobeBPan", source.lobeB.pan);
-    params->setProperty ("lobeAFilter", source.lobeA.filter);
-    params->setProperty ("lobeBFilter", source.lobeB.filter);
     params->setProperty ("lobeAScale", juce::String (source.lobeA.scale));
     params->setProperty ("lobeBScale", juce::String (source.lobeB.scale));
     params->setProperty ("lobeAWeights", juce::String (source.lobeA.weights));
@@ -167,12 +163,6 @@ juce::String LorenzAudioProcessor::presetFromConfig (const lorenz::Config& sourc
     params->setProperty ("grid", juce::String (source.grid));
     params->setProperty ("bpm", source.bpm);
     params->setProperty ("timingInfluence", source.timingInfluence);
-    params->setProperty ("densityMode", juce::String (source.densityMode));
-    params->setProperty ("nth", source.nth);
-    params->setProperty ("probability", source.probability);
-    params->setProperty ("velocityThreshold", source.velocityThreshold);
-    params->setProperty ("customMetric", juce::String (source.customMetric));
-    params->setProperty ("customThreshold", source.customThreshold);
     params->setProperty ("zThreshold", source.zThreshold);
     auto writeVoice = [params] (const juce::String& index, const lorenz::VoiceConfig& voice)
     {
@@ -242,12 +232,6 @@ lorenz::Config LorenzAudioProcessor::configFromPreset (const juce::var& preset) 
     next.grid = text (params, "grid", "1/8").toStdString();
     next.bpm = number (params, "bpm", next.bpm);
     next.timingInfluence = number (params, "timingInfluence", next.timingInfluence);
-    next.densityMode = text (params, "densityMode", "all").toStdString();
-    next.nth = std::max (1, integer (params, "nth", next.nth));
-    next.probability = number (params, "probability", next.probability);
-    next.velocityThreshold = number (params, "velocityThreshold", next.velocityThreshold);
-    next.customMetric = text (params, "customMetric", "distance").toStdString();
-    next.customThreshold = number (params, "customThreshold", next.customThreshold);
     next.zThreshold = number (params, "zThreshold", next.zThreshold);
     auto readVoice = [&params] (const juce::String& index, lorenz::VoiceConfig& voice)
     {

@@ -179,7 +179,6 @@ test("musical mapping respects lobe configuration and clamps output", () => {
       velocityScale: 10,
       durationScale: 20,
       pan: -2,
-      filterCutoff: 900,
       waveform: "square",
       degreeWeights: [0, 0, 0, 0, 0, 1],
     },
@@ -195,71 +194,26 @@ test("musical mapping respects lobe configuration and clamps output", () => {
   assert.equal(note.velocity, 1);
   assert.equal(note.duration, 4);
   assert.equal(note.pan, -1);
-  assert.equal(note.filter, 900);
   assert.equal(note.waveform, "square");
 });
 
-test("event generator filters disabled, mismatched, and nth events", () => {
+test("event generator routes every matching event to enabled voices", () => {
   const generator = new EventGenerator([
-    { id: "all", eventTypes: ["x-crossing"], densityMode: "all" },
+    { id: "bass", eventTypes: ["x-crossing"] },
     { id: "disabled", enabled: false, eventTypes: ["x-crossing"] },
     { id: "other", eventTypes: ["y-crossing"] },
-    { id: "nth", eventTypes: ["x-crossing"], densityMode: "nth", nth: 2 },
   ]);
-
-  assert.deepEqual(
-    generator.generate(chaosEvent()).map(({ voiceId }) => voiceId),
-    ["all"],
-  );
-  assert.deepEqual(
-    generator.generate(chaosEvent()).map(({ voiceId }) => voiceId),
-    ["all", "nth"],
-  );
+  for (let i = 0; i < 4; i++) {
+    assert.deepEqual(generator.generate(chaosEvent()).map(v => v.voiceId), ["bass"]);
+  }
+  generator.setVoices([{ id: "lead", eventTypes: ["y-max", "y-min"] }]);
+  assert.deepEqual(generator.generate(chaosEvent()), []);
+  assert.equal(generator.generate(chaosEvent({ type: "y-min" }))[0].voiceId, "lead");
 });
 
-test("event generator supports deterministic and threshold density modes", () => {
-  const voices = [
-    {
-      id: "chance",
-      eventTypes: ["x-crossing"],
-      densityMode: "probability",
-      probability: 0.5,
-    },
-    {
-      id: "fast",
-      eventTypes: ["x-crossing"],
-      densityMode: "velocity-threshold",
-      velocityThreshold: 20,
-    },
-    {
-      id: "far",
-      eventTypes: ["x-crossing"],
-      densityMode: "custom-threshold",
-      customMetric: "distance",
-      customThreshold: 20,
-    },
-    {
-      id: "wide",
-      eventTypes: ["x-crossing"],
-      densityMode: "custom-threshold",
-      customMetric: "y",
-      customThreshold: 3,
-    },
-  ];
-  const first = new EventGenerator(voices, 42);
-  const second = new EventGenerator(voices, 42);
-  const events = Array.from({ length: 12 }, (_, i) =>
-    chaosEvent({ velocity: i, distance: i, y: -i }),
-  );
-  const run = (generator) =>
-    events.map((event) =>
-      generator.generate(event).map(({ voiceId }) => voiceId),
-    );
-
-  assert.deepEqual(run(first), run(second));
-  assert.deepEqual(run(new EventGenerator(voices, 42))[11], ["wide"]);
-
-  first.setVoices([{ id: "always", eventTypes: ["x-crossing"] }]);
-  first.setSeed(7);
-  assert.equal(first.generate(chaosEvent())[0].voiceId, "always");
+test("legacy voice settings cannot suppress matching events", () => {
+  const generator = new EventGenerator([
+    { id: "legacy", densityMode: "probability", probability: 0 },
+  ]);
+  assert.equal(generator.generate(chaosEvent())[0].voiceId, "legacy");
 });

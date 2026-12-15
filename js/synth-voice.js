@@ -42,7 +42,7 @@ export class SynthVoice {
     const waveform = note.waveform || this.waveform;
     const snare = waveform === "snare";
     const kick = waveform === "kick";
-    const cutoff = note.filter ?? this.cutoff;
+    const cutoff = this.cutoff + (note.filterOffset ?? 0);
     const pan = note.pan ?? 0;
     const freq = note.frequency ?? midiToFreq(note.midi);
     const attackEnd = when + Math.max(0.005, this.attack);

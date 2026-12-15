@@ -127,7 +127,6 @@ export class ChaosEngine {
   _resetPerformance() {
     this.attractor.reset();
     this.analyzer.reset();
-    this.generator.reset();
   }
 
   _advanceUntil(endAudio, emit) {
@@ -138,9 +137,6 @@ export class ChaosEngine {
       if (emit && this.onPoint) this.onPoint(state);
       const chaosEvents = this.analyzer.push(state);
       if (emit) this._processChaosEvents(chaosEvents);
-      else {
-        for (const chaos of chaosEvents) this.generator.generate(chaos);
-      }
     }
   }
 
@@ -182,7 +178,7 @@ export class ChaosEngine {
     const xNorm = normalize(chaos.x, this.bounds.x);
     const zNorm = normalize(chaos.z, this.bounds.z);
     const pan = clamp(mapped.pan + (xNorm * 2 - 1) * this.modulatePan, -1, 1);
-    const filter = mapped.filter + zNorm * this.modulateFilter * 4200;
+    const filterOffset = zNorm * this.modulateFilter * 4200;
     const fm = this.modulateFm * normalize(chaos.velocity, this.bounds.velocity);
 
     return {
@@ -192,7 +188,7 @@ export class ChaosEngine {
       instrument: candidate.instrument,
       waveform: candidate.waveform || mapped.waveform,
       pan,
-      filter,
+      filterOffset,
       fmAmount: fm,
       frequency: mapped.frequency ?? midiToFreq(mapped.midi),
       eventNumber: chaos.id,

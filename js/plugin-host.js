@@ -79,14 +79,11 @@ export function installPluginHost({
     if (frame.bpm == null || applying)
       return;
     const bpm = document.getElementById("bpm");
-    const out = document.getElementById("bpmOut");
     if (!bpm || Number(bpm.value) === Number(frame.bpm))
       return;
     applying = true;
     const rounded = String(Math.round(frame.bpm));
     bpm.value = rounded;
-    if (out)
-      out.textContent = rounded;
     refreshRangeOutputs();
     applying = false;
   };

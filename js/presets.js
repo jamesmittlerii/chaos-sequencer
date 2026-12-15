@@ -24,9 +24,6 @@ export const CONTROL_IDS = [
   "dt",
   "speed",
   "projection",
-  "x0",
-  "y0",
-  "z0",
   "root",
   "scale",
   "lobeAOctave",
@@ -37,8 +34,6 @@ export const CONTROL_IDS = [
   "lobeBDur",
   "lobeAPan",
   "lobeBPan",
-  "lobeAFilter",
-  "lobeBFilter",
   "lobeAScale",
   "lobeBScale",
   "lobeAWeights",
@@ -47,12 +42,6 @@ export const CONTROL_IDS = [
   "grid",
   "bpm",
   "timingInfluence",
-  "densityMode",
-  "nth",
-  "probability",
-  "velocityThreshold",
-  "customMetric",
-  "customThreshold",
   "zThreshold",
   "voice1Enable",
   "voice1Wave",
@@ -81,8 +70,17 @@ export const CONTROL_IDS = [
 
 const STORE_KEY = "lorenz.presets.v1";
 
-export function capturePreset(name = "") {
-  const params = {};
+// Preserve custom starting points from saved performances and plugin sessions.
+export function presetInitial(params, defaults) {
+  return {
+    x: Number.isFinite(params.x0) ? params.x0 : defaults.x,
+    y: Number.isFinite(params.y0) ? params.y0 : defaults.y,
+    z: Number.isFinite(params.z0) ? params.z0 : defaults.z,
+  };
+}
+
+export function capturePreset(name = "", initial) {
+  const params = initial ? { x0: initial.x, y0: initial.y, z0: initial.z } : {};
   for (const id of CONTROL_IDS) {
     const el = document.getElementById(id);
     if (!el) continue;

@@ -15,7 +15,6 @@ struct LobeConfig {
     double velocityScale = 1;
     double durationScale = 1;
     double pan = 0;
-    double filter = 1800;
     std::string scale;
     std::string weights = "even";
 };
@@ -45,12 +44,6 @@ struct Config {
     std::string grid = "1/8";
     double bpm = 92;
     double timingInfluence = 0;
-    std::string densityMode = "all";
-    int nth = 1;
-    double probability = 1;
-    double velocityThreshold = 0;
-    std::string customMetric = "distance";
-    double customThreshold = 0;
     double zThreshold = 25;
     VoiceConfig voice1 { true, 1 };
     VoiceConfig voice2 { false, 2, 4, 6, 60, 320 };
@@ -142,7 +135,7 @@ private:
     State derivative (double x, double y, double z) const;
     State step();
     void pushAnalyzer (const State& state, bool emit, std::vector<ChaosEvent>& out);
-    bool accept (int voiceIndex, const ChaosEvent& event);
+    bool accept (int voiceIndex, const ChaosEvent& event) const;
     Note mapNote (int voiceIndex, const ChaosEvent& event) const;
     void queueNote (const Note& note, double timestamp);
     bool claimSlot (const std::string& voiceId, double audioTime);
@@ -168,8 +161,6 @@ private:
         std::vector<std::string> eventTypes;
         int octaveLo = 2, octaveHi = 4;
         double durationLo = 0.18, durationHi = 0.72;
-        int count = 0;
-        uint32_t rng = 1;
     };
 
     std::vector<VoiceRuntime> voices_;

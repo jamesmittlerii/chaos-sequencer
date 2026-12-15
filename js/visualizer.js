@@ -43,7 +43,8 @@ export class Visualizer {
   dragPointer = null;
   dpr = 1;
 
-  constructor({ attractor, timeline }) {
+  constructor({ attractor, timeline, onViewChange }) {
+    this.onViewChange = onViewChange;
     this.attractorCanvas = attractor;
     this.timelineCanvas = timeline;
     this.actx = attractor.getContext("2d");
@@ -51,6 +52,17 @@ export class Visualizer {
     this._bindRotationControls();
     this._resize();
     window.addEventListener("resize", () => this._resize());
+  }
+
+  get activeProjection() {
+    return Math.abs(this.viewYaw) < 1e-9 && Math.abs(this.viewPitch) < 1e-9 ? this.projection : null;
+  }
+
+  setProjection(projection) {
+    this.projection = projection;
+    this.viewYaw = 0;
+    this.viewPitch = 0;
+    this.onViewChange?.(projection);
   }
 
   _bindRotationControls() {
@@ -65,8 +77,10 @@ export class Visualizer {
       if (this.dragPointer?.id !== event.pointerId) return;
       const dx = event.clientX - this.dragPointer.x;
       const dy = event.clientY - this.dragPointer.y;
+      const previous = this.activeProjection;
       this.viewYaw += dx * 0.008;
       this.viewPitch += dy * 0.008;
+      if (previous !== this.activeProjection) this.onViewChange?.(this.activeProjection);
       this.dragPointer.x = event.clientX;
       this.dragPointer.y = event.clientY;
     });
@@ -78,10 +92,7 @@ export class Visualizer {
     canvas.addEventListener("pointerup", stopDragging);
     canvas.addEventListener("pointercancel", stopDragging);
     canvas.addEventListener("lostpointercapture", stopDragging);
-    canvas.addEventListener("dblclick", () => {
-      this.viewYaw = 0;
-      this.viewPitch = 0;
-    });
+    canvas.addEventListener("dblclick", () => this.setProjection(this.projection));
   }
 
   reset() {
@@ -206,7 +217,7 @@ export class Visualizer {
   }
 
   _drawPresetCenterLine(ctx, w, h) {
-    if (Math.abs(this.viewYaw) >= 1e-9 || Math.abs(this.viewPitch) >= 1e-9) return;
+    if (!this.activeProjection) return;
     const origin = this._mapPoint({ x: this.xCenter, y: 0, z: 0 }, w, h);
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = this.dpr;
@@ -266,17 +277,24 @@ export class Visualizer {
   }
 
   _drawAttractorLabels(ctx, h) {
-    const isPresetView = Math.abs(this.viewYaw) < 1e-9 && Math.abs(this.viewPitch) < 1e-9;
-    let axes = "3D view";
-    if (isPresetView) axes = this.projection === "xz" ? "X / Z" : "X / Y";
     ctx.fillStyle = "rgba(230,236,245,0.45)";
     ctx.font = `${11 * this.dpr}px "IBM Plex Mono", ui-monospace, monospace`;
-    ctx.fillText(`${axes}  ·  ${this.systemLabel}  ·  drag to rotate`, 14 * this.dpr, 18 * this.dpr);
+    const hint = `${this.systemLabel}  ·  drag to rotate`;
+    const available = ctx.canvas.width - 124 * this.dpr;
+    const label = ctx.measureText(hint).width <= available ? hint : this.systemLabel;
+    ctx.fillText(label, 14 * this.dpr, 30 * this.dpr, available);
     const centerLabel = Number(this.xCenter.toFixed(2));
+    const inset = 14 * this.dpr;
+    const maxWidth = ctx.canvas.width / 2 - inset - 4 * this.dpr;
+    const baseline = h - 16 * this.dpr;
+    ctx.save();
+    ctx.textAlign = "left";
     ctx.fillStyle = LOBE_A.fill;
-    ctx.fillText(`lobe A  x<${centerLabel}`, 14 * this.dpr, h - 16 * this.dpr);
+    ctx.fillText(`lobe A  x<${centerLabel}`, inset, baseline, maxWidth);
+    ctx.textAlign = "right";
     ctx.fillStyle = LOBE_B.fill;
-    ctx.fillText(`lobe B  x>${centerLabel}`, 120 * this.dpr, h - 16 * this.dpr);
+    ctx.fillText(`lobe B  x>${centerLabel}`, ctx.canvas.width - inset, baseline, maxWidth);
+    ctx.restore();
   }
 
   _drawAttractor() {

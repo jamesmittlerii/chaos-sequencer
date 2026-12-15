@@ -7,11 +7,11 @@ import { AudioEngine } from "./audio-engine.js";
 import { MidiEngine } from "./midi-engine.js";
 import { ChaosEngine } from "./engine.js";
 import { Visualizer } from "./visualizer.js";
-import { hashSeed } from "./rng.js";
 import { installPluginHost } from "./plugin-host.js";
 import {
   applyPresetToDom,
-  capturePreset,
+  capturePreset as captureControls,
+  presetInitial,
   deleteLocalPreset,
   fetchCatalogIndex,
   fetchCatalogPreset,
@@ -46,6 +46,7 @@ function fillSelect(el, entries, selected) {
 
 function rangeText(input, digits) {
   const n = Number(input.value);
+  if (input.id === "bpm") return n.toFixed(digits) + " BPM";
   if (input.id === "timingInfluence" || input.id.endsWith("Level")) return Math.round(n * 100) + "%";
   return n.toFixed(digits);
 }
@@ -84,14 +85,8 @@ const ranges = [
   ["lobeBDur", 2],
   ["lobeAPan", 2],
   ["lobeBPan", 2],
-  ["lobeAFilter", 0],
-  ["lobeBFilter", 0],
   ["bpm", 0],
   ["timingInfluence", 2],
-  ["nth", 0],
-  ["probability", 2],
-  ["velocityThreshold", 1],
-  ["customThreshold", 1],
   ["zThreshold", 1],
   ["attack", 3],
   ["decay", 2],
@@ -123,14 +118,37 @@ fillSelect(
 );
 
 const attractor = new ChaoticAttractor();
+let initial = attractor.definition.initial;
+
+function capturePreset(name) {
+  return captureControls(name, initial);
+}
+
 const analyzer = new ChaosAnalyzer();
 const audio = new AudioEngine();
 const midi = new MidiEngine({ onChange: refreshMidiOutputs });
 const sequencer = new Sequencer();
+const viewButtons = document.querySelectorAll(".projection-switch button");
 const visualizer = new Visualizer({
   attractor: $("attractor"),
   timeline: $("timeline"),
+  onViewChange(active) {
+    for (const button of viewButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.view === active));
+    }
+  },
 });
+
+for (const button of viewButtons) {
+  button.addEventListener("click", () => {
+    const view = button.dataset.view;
+    visualizer.setProjection(view);
+    if ($("projection").value === view) return;
+    $("projection").value = view;
+    if (hostMode) publishPreset(false);
+    else scheduleUrlSync();
+  });
+}
 
 const mappers = new Map([1, 2, 3].map(i => [`voice-${i}`, new MusicalMapper()]));
 
@@ -167,7 +185,7 @@ function updateVoiceRanges(edited) {
 
 updateVoiceRanges();
 
-const generator = new EventGenerator([], 1);
+const generator = new EventGenerator([]);
 
 function renderAttractorParameters(systemId, values = {}) {
   const definition = ATTRACTOR_SYSTEMS[systemId] ?? ATTRACTOR_SYSTEMS.lorenz;
@@ -205,9 +223,7 @@ function resetSystemControls(systemId) {
   renderAttractorParameters(definition.id);
   configureSystemRanges(definition);
   $("dt").value = String(definition.dt);
-  $("x0").value = String(definition.initial.x);
-  $("y0").value = String(definition.initial.y);
-  $("z0").value = String(definition.initial.z);
+  initial = definition.initial;
   $("zThreshold").value = String(definition.zThreshold);
   refreshRangeOutputs();
 }
@@ -241,14 +257,6 @@ let urlSyncTimer = 0;
 let catalog = [];
 
 function voicesFromUI() {
-  const density = {
-    densityMode: $("densityMode").value,
-    nth: num("nth"),
-    probability: num("probability"),
-    velocityThreshold: num("velocityThreshold"),
-    customMetric: $("customMetric").value,
-    customThreshold: num("customThreshold"),
-  };
   return [
     {
       id: "voice-1",
@@ -257,7 +265,6 @@ function voicesFromUI() {
       eventTypes: ["x-crossing"],
       instrument: "bass",
       waveform: $("voice1Wave").value,
-      ...density,
     },
     {
       id: "voice-2",
@@ -266,7 +273,6 @@ function voicesFromUI() {
       eventTypes: ["y-max", "y-min"],
       instrument: "lead",
       waveform: $("voice2Wave").value,
-      ...density,
     },
     {
       id: "voice-3",
@@ -275,7 +281,6 @@ function voicesFromUI() {
       eventTypes: ["z-threshold"],
       instrument: "perc",
       waveform: $("voice3Wave").value,
-      ...density,
     },
   ];
 }
@@ -285,9 +290,7 @@ function applyAttractorFromUI() {
   const config = {
     ...attractorParamsFromUI(),
     dt: num("dt"),
-    x: num("x0"),
-    y: num("y0"),
-    z: num("z0"),
+    ...initial,
   };
   if (attractor.systemId !== systemId) attractor.setSystem(systemId, config);
   else attractor.setParams(config);
@@ -306,7 +309,6 @@ function applyMappingFromUI() {
       velocityScale: num("lobeAVel"),
       durationScale: num("lobeADur"),
       pan: num("lobeAPan"),
-      filterCutoff: num("lobeAFilter"),
       scale: $("lobeAScale").value || null,
       degreeWeights: degreeWeights($("lobeAWeights").value, $("lobeAScale").value || scaleName),
     },
@@ -315,7 +317,6 @@ function applyMappingFromUI() {
       velocityScale: num("lobeBVel"),
       durationScale: num("lobeBDur"),
       pan: num("lobeBPan"),
-      filterCutoff: num("lobeBFilter"),
       scale: $("lobeBScale").value || null,
       degreeWeights: degreeWeights($("lobeBWeights").value, $("lobeBScale").value || scaleName),
     },
@@ -359,15 +360,7 @@ function applyMidiFromUI() {
   });
 }
 
-const densityFields = {
-  nth: "nth", probability: "probability", velocityThreshold: "velocity-threshold",
-  customMetric: "custom-threshold", customThreshold: "custom-threshold",
-};
-
 function updateControls() {
-  for (const [id, mode] of Object.entries(densityFields)) {
-    $(id).closest(".field").hidden = $("densityMode").value !== mode;
-  }
   for (const i of [1, 2, 3]) {
     $(`voice${i}Solo`).disabled = !$(`voice${i}Enable`).checked;
   }
@@ -395,14 +388,11 @@ function applyAll() {
     timingInfluence: num("timingInfluence"),
     speed: attractor.playbackSpeed(num("speed")),
   }, playing ? attractor.t : 0);
-  const seed = hashSeed(num("x0"), num("y0"), num("z0"));
   generator.setVoices(voicesFromUI());
-  generator.setSeed(seed);
   engine.modulateFilter = num("modulateFilter");
   engine.modulatePan = num("modulatePan");
   engine.modulateFm = num("modulateFm");
   engine.bounds = (ATTRACTOR_SYSTEMS[$("systemId").value] ?? ATTRACTOR_SYSTEMS.lorenz).bounds;
-  visualizer.projection = $("projection").value;
   visualizer.setSystem(ATTRACTOR_SYSTEMS[$("systemId").value] ?? ATTRACTOR_SYSTEMS.lorenz);
   applyAudioFromUI();
   applyMidiFromUI();
@@ -460,9 +450,8 @@ const engine = new ChaosEngine({
 
 function resetSim(clearLog = true) {
   applyAll();
-  attractor.reset({ x: num("x0"), y: num("y0"), z: num("z0") });
+  attractor.reset(initial);
   analyzer.reset();
-  generator.reset();
   visualizer.reset();
   noteCount = 0;
   if (clearLog) {
@@ -522,13 +511,6 @@ function reset() {
   paused = false;
   idle = true;
   resetSim(true);
-}
-
-function perturb() {
-  const x = num("x0") + 1e-6;
-  $("x0").value = String(x);
-  reset();
-  scheduleUrlSync();
 }
 
 function setPresetStatus(message) {
@@ -655,9 +637,12 @@ function adoptPreset(preset, { writeUrl = true, status, echo = true } = {}) {
   const systemId = normalized.params.systemId;
   normalized.params.systemId = ATTRACTOR_SYSTEMS[systemId] ? systemId : "lorenz";
   $("systemId").value = normalized.params.systemId;
+  initial = presetInitial(normalized.params, ATTRACTOR_SYSTEMS[normalized.params.systemId].initial);
   configureSystemRanges(ATTRACTOR_SYSTEMS[$("systemId").value]);
   renderAttractorParameters($("systemId").value, normalized.params.attractorParams);
+  normalized.params.projection = normalized.params.projection === "xz" ? "xz" : "xy";
   applyPresetToDom(normalized);
+  visualizer.setProjection($("projection").value);
   updateVoiceRanges();
   updateControls();
   refreshRangeOutputs();
@@ -743,7 +728,6 @@ tabs.forEach((tab, i) => {
   });
 });
 $("resetBtn").addEventListener("click", reset);
-$("perturbBtn").addEventListener("click", perturb);
 $("copyLinkBtn").addEventListener("click", copyShareLink);
 $("midiConnectBtn").addEventListener("click", connectMidi);
 $("midiOutput").addEventListener("change", () => {
@@ -758,7 +742,6 @@ $("systemId").addEventListener("change", () => {
 function handleControlChange(event) {
   const el = event.target;
   if (!el.matches("input, select") || el.closest("[data-preset-ui]")) return;
-  // Mixer moves must not reset the density counters or seeded probability stream.
   if (el.closest(".voice-range")) {
     // Wait until the whole number is entered before enforcing paired limits.
     if (event.type !== "change") return;

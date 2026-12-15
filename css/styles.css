@@ -166,12 +166,47 @@ button.danger { color: var(--ember); }
 }
 
 /* Keep the attractor roughly square so iPad / desktop panes can't stretch it. */
-#attractor {
+.attractor-view {
+  position: relative;
   width: 100%;
   max-width: min(100%, max(260px, 100dvh - 325px), 720px);
   height: auto;
   aspect-ratio: 1 / 1;
   justify-self: center;
+}
+
+.projection-switch {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: flex;
+  padding: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.projection-switch button {
+  padding: 0 10px;
+  min-height: 30px;
+  font: 500 12px var(--mono);
+  color: var(--muted);
+  background: transparent;
+  border-radius: 5px;
+  border-color: transparent;
+}
+
+.projection-switch button:hover { color: var(--text); }
+.projection-switch button:focus-visible { outline: 2px solid var(--focus); }
+.projection-switch button[aria-pressed="true"] {
+  background: rgba(46, 196, 182, 0.16);
+  border-color: rgba(46, 196, 182, 0.3);
+  color: var(--teal);
+}
+
+#attractor {
+  position: absolute;
+  inset: 0;
   cursor: grab;
   touch-action: none;
 }
@@ -301,6 +336,31 @@ input[type="number"], select {
   grid-column: 1 / -1;
 }
 
+.rhythm {
+  display: grid;
+  gap: 10px;
+}
+
+.rhythm .field {
+  grid-template-columns: 7rem minmax(0, 1fr) 7ch;
+  min-height: 24px;
+}
+
+.rhythm .field label { grid-column: 1; }
+.rhythm input[type="range"], .rhythm select { grid-column: 2; }
+.grid-tempo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.grid-tempo .field:first-child { grid-template-columns: auto 78px; }
+.grid-tempo .field:last-child {
+  flex: 1 1 165px;
+  grid-template-columns: auto minmax(0, 1fr) 7ch;
+}
+.rhythm output { text-align: right; white-space: nowrap; }
+
 .checks {
   display: flex;
   gap: 12px;
@@ -374,7 +434,7 @@ input[type="number"], select {
     min-height: 0;
   }
 
-  #attractor {
+  .attractor-view {
     width: 100%;
     max-width: min(100%, 72vw, 560px);
     height: auto;
@@ -404,7 +464,7 @@ input[type="number"], select {
     padding: 8px 10px;
   }
 
-  #attractor {
+  .attractor-view {
     max-height: min(88vw, 360px);
   }
 }

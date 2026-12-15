@@ -53,7 +53,7 @@ Selected chaotic flow
 |---|---|---|
 | 1 | `js/attractors.js` | Seven-system registry and RK4 integration. No musical knowledge. |
 | 2 | `js/chaos-analyzer.js` | Zero crossings, extrema, distance, velocity, thresholds. |
-| 3 | `js/event-generator.js` | Density, voice routing. Deterministic unless probability mode is on. |
+| 3 | `js/event-generator.js` | Routes detected events to enabled voices. |
 | 4 | `js/musical-mapper.js` | Normalized features → scale degrees, velocity, duration, register. |
 | 5 | `js/sequencer.js` | Simulation time → audio clock; optional quantization blend. |
 | 6 | `js/synth-voice.js` | Oscillator, ADSR, low-pass, pan. |
@@ -74,13 +74,13 @@ Each system starts with its standard chaotic parameters and a calibrated view/mu
 
 ## Lobes
 
-`x < 0` is state A (teal), `x > 0` is state B (ember). Each state has its own octave, velocity, duration, pan, filter, optional scale, and degree weighting. A lobe crossing is a musical transition, not just another random note.
+`x < 0` is state A (teal), `x > 0` is state B (ember). Each state has its own octave, velocity, duration, pan, optional scale, and degree weighting. A lobe crossing is a musical transition, not just another random note.
 
 **Deep dive:** [LOBES.md](LOBES.md) — how lobe assignment works, every control in the panel, formulas, defaults, experiments, and interaction with Harmony / Voices / Modulation.
 
 ## Voices
 
-All voices share one attractor and remain deterministic with randomness off.
+All voices share one attractor. Each enabled voice responds to every matching event.
 
 Expand a range in **Perform → Voices** to adjust the base octaves and durations. Presets store these settings. Lobe offsets and multipliers apply afterward.
 
@@ -93,13 +93,3 @@ Expand a range in **Perform → Voices** to adjust the base octaves and duration
 ## Rhythm
 
 In **Perform**, raise **Quantization** from 0% (free timing) toward 100% (fully on the grid). Choose a grid and tempo once the slider is above zero. The DAW supplies tempo in plugin mode.
-
-## Density
-
-- every event
-- every Nth event
-- probability (optional, seeded)
-- trajectory-velocity threshold
-- custom metric threshold
-
-Probability is off unless you choose that mode.

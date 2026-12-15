@@ -31,41 +31,6 @@ double hypot3 (double x, double y, double z)
     return std::hypot (x, std::hypot (y, z));
 }
 
-uint32_t imul (uint32_t a, uint32_t b)
-{
-    return static_cast<uint32_t> (static_cast<int32_t> (a) * static_cast<int32_t> (b));
-}
-
-uint32_t hashString (const std::string& text)
-{
-    uint32_t h = 2166136261u;
-    for (unsigned char c : text)
-    {
-        h ^= c;
-        h = imul (h, 16777619u);
-    }
-    return h;
-}
-
-uint32_t hashSeed (double x, double y, double z)
-{
-    const double s = std::floor (x * 1e6) * 374761393.0
-                   + std::floor (y * 1e6) * 668265263.0
-                   + std::floor (z * 1e6) * 1274126177.0;
-    double m = std::fmod (s, 4294967296.0);
-    if (m < 0)
-        m += 4294967296.0;
-    return static_cast<uint32_t> (m);
-}
-
-uint32_t rngNext (uint32_t& a)
-{
-    a += 0x6d2b79f5u;
-    uint32_t t = imul (a ^ (a >> 15), 1u | a);
-    t = (t + imul (t ^ (t >> 7), 61u | t)) ^ t;
-    return t ^ (t >> 14);
-}
-
 int noteIndex (const std::string& name)
 {
     static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
@@ -171,13 +136,11 @@ Config Config::websiteDefault()
     config.lobeA.velocityScale = 0.85;
     config.lobeA.durationScale = 1.2;
     config.lobeA.pan = -0.35;
-    config.lobeA.filter = 900;
     config.lobeA.weights = "tonic";
     config.lobeB.octaveOffset = 1;
     config.lobeB.velocityScale = 1.15;
     config.lobeB.durationScale = 0.8;
     config.lobeB.pan = 0.35;
-    config.lobeB.filter = 2400;
     config.lobeB.weights = "even";
     return config;
 }
@@ -206,7 +169,6 @@ void ChaosEngine::setConfig (const Config& config, bool reset)
 
 void ChaosEngine::rebuildVoices()
 {
-    const uint32_t seed = hashSeed (config_.x0, config_.y0, config_.z0);
     voices_.clear();
     auto add = [&] (const char* id, const char* name, const VoiceConfig& settings,
                     std::initializer_list<const char*> types)
@@ -222,8 +184,6 @@ void ChaosEngine::rebuildVoices()
         voice.octaveHi = settings.octaveMax;
         voice.durationLo = settings.durationMinMs / 1000.0;
         voice.durationHi = settings.durationMaxMs / 1000.0;
-        voice.count = 0;
-        voice.rng = seed ^ hashString (voice.id);
         voices_.push_back (std::move (voice));
     };
     add ("voice-1", "Bass", config_.voice1, { "x-crossing" });
@@ -252,11 +212,6 @@ void ChaosEngine::resetTrajectory()
     hasLastEvent_ = false;
     for (int i = 0; i < 16; ++i)
         hasLastByType_[i] = false;
-    for (auto& voice : voices_)
-    {
-        voice.count = 0;
-        voice.rng = hashSeed (config_.x0, config_.y0, config_.z0) ^ hashString (voice.id);
-    }
     pending_.clear();
     slots_.clear();
     hasLatest_ = false;
@@ -431,32 +386,10 @@ void ChaosEngine::pushAnalyzer (const State& state, bool emit, std::vector<Chaos
     prev_ = curr;
 }
 
-bool ChaosEngine::accept (int voiceIndex, const ChaosEvent& event)
+bool ChaosEngine::accept (int voiceIndex, const ChaosEvent& event) const
 {
-    auto& voice = voices_[static_cast<size_t> (voiceIndex)];
-    if (! voice.enabled)
-        return false;
-    if (std::find (voice.eventTypes.begin(), voice.eventTypes.end(), event.type) == voice.eventTypes.end())
-        return false;
-    const int n = ++voice.count;
-    if (config_.densityMode == "nth")
-        return n % std::max (1, config_.nth) == 0;
-    if (config_.densityMode == "probability")
-    {
-        const uint32_t next = rngNext (voice.rng);
-        return (static_cast<double> (next) / 4294967296.0) < clamp (config_.probability, 0.0, 1.0);
-    }
-    if (config_.densityMode == "velocity-threshold")
-        return event.velocity >= config_.velocityThreshold;
-    if (config_.densityMode == "custom-threshold")
-    {
-        double metric = event.distance;
-        if (config_.customMetric == "velocity") metric = event.velocity;
-        else if (config_.customMetric == "z") metric = event.z;
-        else if (config_.customMetric == "y") metric = std::abs (event.y);
-        return metric >= config_.customThreshold;
-    }
-    return true;
+    const auto& voice = voices_[static_cast<size_t> (voiceIndex)];
+    return voice.enabled && std::find (voice.eventTypes.begin(), voice.eventTypes.end(), event.type) != voice.eventTypes.end();
 }
 
 ChaosEngine::Note ChaosEngine::mapNote (int voiceIndex, const ChaosEvent& event) const
@@ -566,6 +499,8 @@ bool ChaosEngine::advance (double endAudio, bool emit, int& stepsLeft, std::vect
             return false;
         --stepsLeft;
         const auto state = step();
+        std::vector<ChaosEvent> events;
+        pushAnalyzer (state, true, events);
         if (emit)
         {
             // Every integration step. A 60 Hz sample turns the wings into chords.
@@ -573,8 +508,6 @@ bool ChaosEngine::advance (double endAudio, bool emit, int& stepsLeft, std::vect
             points.push_back (point);
             latest_ = point;
             hasLatest_ = true;
-            std::vector<ChaosEvent> events;
-            pushAnalyzer (state, true, events);
             for (const auto& event : events)
             {
                 for (int i = 0; i < static_cast<int> (voices_.size()); ++i)
@@ -584,14 +517,6 @@ bool ChaosEngine::advance (double endAudio, bool emit, int& stepsLeft, std::vect
                     queueNote (mapNote (i, event), event.timestamp);
                 }
             }
-        }
-        else
-        {
-            std::vector<ChaosEvent> events;
-            pushAnalyzer (state, true, events);
-            for (const auto& event : events)
-                for (int i = 0; i < static_cast<int> (voices_.size()); ++i)
-                    accept (i, event);
         }
     }
     return true;

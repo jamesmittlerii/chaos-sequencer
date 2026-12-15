@@ -52,7 +52,6 @@ export const DEFAULT_LOBE = {
   octaveOffset: 0,
   velocityScale: 1,
   durationScale: 1,
-  filterCutoff: 1800,
   pan: 0,
   waveform: null,
   scale: null,
@@ -170,7 +169,6 @@ export class MusicalMapper {
       scaleName,
       lobe,
       pan: clamp(lobeCfg.pan ?? 0, -1, 1),
-      filter: lobeCfg.filterCutoff ?? 1800,
       waveform: lobeCfg.waveform,
       source: chaosEvent,
     };

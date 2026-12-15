@@ -5,6 +5,7 @@ import trioPreset from "../presets/trio.json" with { type: "json" };
 import {
   applyPresetToDom,
   capturePreset,
+  presetInitial,
   catalogUrl,
   decodeState,
   deleteLocalPreset,
@@ -115,6 +116,17 @@ test("share and catalog URLs discard queries and encode their payloads", () => {
   assert.deepEqual(decodeState(shared.hash.slice(3)), trioPreset);
   assert.equal(catalog.search, "");
   assert.equal(catalog.hash, "#preset=space%20trio%2F%CE%B2");
+});
+
+test("presets retain custom starting points without seed controls", async () => {
+  const defaults = { x: 1, y: 1, z: 1 };
+  assert.deepEqual(presetInitial({}, defaults), defaults);
+  const initial = presetInitial({ x0: 0.100001, y0: 0, z0: -1 }, defaults);
+  assert.deepEqual(initial, { x: 0.100001, y: 0, z: -1 });
+  await withGlobals({ document: { getElementById: () => null } }, () => {
+    const saved = decodeState(encodeState(capturePreset("Replay", initial)));
+    assert.deepEqual(presetInitial(saved.params, defaults), initial);
+  });
 });
 
 test("capturePreset reads supported DOM control values", async () => {

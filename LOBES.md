@@ -1,6 +1,6 @@
 # Lobes — musical states on the attractor
 
-This document is a deep dive into the **Lobes (musical states)** panel. For a first listen and the full walkthrough, start with [TUTORIAL.md](TUTORIAL.md). For architecture and presets, see [README.md](README.md).
+Open **Perform** and expand **Lobes (musical states)** just below **Harmony**. For a first listen and the full walkthrough, start with [TUTORIAL.md](TUTORIAL.md). For architecture and presets, see [README.md](README.md).
 
 The Lorenz butterfly (and most flows in this app) spends its time on two wings. The sequencer treats those wings as **two musical states** — not two random patches, but two sides of the same deterministic material.
 
@@ -13,11 +13,11 @@ On the default **X / Y** projection, the vertical line at `x = 0` is the boundar
 | State | Condition | Color in the viz | Default role |
 |---|---|---|---|
 | **Lobe A** | `x < 0` | Teal | Left wing, “home” register |
-| **Lobe B** | `x > 0` | Ember | Right wing, brighter / higher contrast |
+| **Lobe B** | `x > 0` | Ember | Right wing, higher register |
 
 The HUD shows the **current** lobe while the trajectory runs. The trail is drawn in teal or ember depending on which side of `x = 0` each point lies.
 
-Lobe settings do **not** choose *when* notes fire (that is the job of voices and density). They choose **how a note sounds and which harmonic rules apply** once an event has been detected, based on which state the event belongs to.
+Lobe settings do **not** choose *when* notes fire (that is the job of enabled voices). They choose **how a note sounds and which harmonic rules apply** once an event has been detected, based on which state the event belongs to.
 
 ---
 
@@ -82,7 +82,6 @@ Each voice has its own register and duration span in code (for example voice 1 u
 | **Velocity** | Multiplier on Z-derived velocity |
 | **Duration** | Multiplier on speed-derived duration |
 | **Pan** | Stereo position for notes in that lobe |
-| **Filter** | Per-note low-pass cutoff baseline |
 | **Scale override** | Replace Harmony scale for this lobe only |
 | **Degree weights** | Bias which scale degrees Y tends to pick |
 
@@ -100,7 +99,7 @@ All sliders apply to **both voices** (and voice 3) equally — there are no per-
 - **Default:** A = 0, B = +1
 - **Formula:** `register = voiceOctaveRange(distNorm) + lobeOctaveOffset`
 
-Use this for the classic “left wing lower, right wing higher” call-and-response. Setting both to `0` removes pitch register contrast while pan, filter, and duration differences remain.
+Use this for the classic “left wing lower, right wing higher” call-and-response. Setting both to `0` removes pitch register contrast while pan and duration differences remain.
 
 ### Velocity (`lobeAVel`, `lobeBVel`)
 
@@ -126,17 +125,6 @@ Scales note length after trajectory-speed mapping. Default A **sustains**; defau
 Applied per note in the synth. Voice 3 (perc) is stereo-capable; voices 1–2 are mono but still respect pan for spatial imaging.
 
 **Modulation → Pan from X** adds extra stereo wobble on top of the lobe pan (see below).
-
-### Filter (`lobeAFilter`, `lobeBFilter`)
-
-- **Range:** 200 … 6000 Hz
-- **Default:** A = 900, B = 2400
-
-Per-note low-pass cutoff **baseline** before modulation. A is darker; B is brighter.
-
-The **Synth** panel **Cutoff** / **Resonance** are shared voice defaults. Lobe filter values replace the baseline cutoff on each note (`note.filter ?? voice.cutoff`).
-
-**Modulation → Filter from Z** adds up to +4200 Hz based on current Z at the event.
 
 ### Scale override (`lobeAScale`, `lobeBScale`)
 
@@ -172,7 +160,7 @@ For a voice-1 **x-crossing** into lobe B:
 
 ```text
 1. ChaosAnalyzer emits x-crossing at x ≈ 0, direction up → lobe B
-2. EventGenerator accepts it (density / voice enable)
+2. EventGenerator routes it to the enabled bass voice
 3. MusicalMapper.map():
      scale     ← lobe B scale (or Harmony if inherit)
      degree    ← Y normalized → weighted pick on that scale
@@ -181,7 +169,6 @@ For a voice-1 **x-crossing** into lobe B:
      velocity  ← Z normalized × lobe B velocity scale
      duration  ← speed normalized × lobe B duration scale
      pan       ← lobe B pan
-     filter    ← lobe B filter cutoff
 4. Engine._enrich() optionally adds modulatePan / modulateFilter / FM
 5. Sequencer schedules; synth plays
 ```
@@ -196,9 +183,9 @@ The diagnostic log columns **pitch**, **vel**, **dur**, and the gold readout all
 |---|---|
 | **Harmony** | Root + default scale; lobe overrides replace scale only |
 | **Voices** | All enabled voices share the same lobe A/B config |
-| **Synth** | Shared ADSR/resonance; lobe filter sets per-note cutoff baseline |
-| **Modulation** | Adds on top of lobe pan/filter (does not replace them) |
-| **Rhythm / Density** | Unaffected — lobes are timbral/harmonic, not temporal |
+| **Synth** | Both lobes share ADSR, cutoff, and resonance |
+| **Modulation** | Adjusts lobe pan and the shared synth cutoff |
+| **Rhythm** | Unaffected — lobes are timbral/harmonic, not temporal |
 
 ### Modulation overlay (engine)
 
@@ -224,22 +211,21 @@ Octave   0                 +1
 Vel      0.85              1.15
 Dur      1.20              0.80
 Pan      −0.35             +0.35
-Filter   900 Hz            2400 Hz
 Weights  tonic-heavy       even
 Scale    inherit           inherit
 ```
 
-The goal is **modulation of the same material**: same attractor, same seed, same Y→degree logic — but a clear change of register, space, brightness, and articulation when the trajectory moves to the other wing.
+The goal is **modulation of the same material**: same attractor, same seed, same Y→degree logic — but a clear change of register, space, and articulation when the trajectory moves to the other wing.
 
 ---
 
 ## Experiments (ordered)
 
-1. **Hear only timbre contrast** — Set both octave offsets to `0`. Keep default pan/filter/duration.
-2. **Hear only register contrast** — Set pan both to `0`, filters both to `1600`, durations both to `1.0`.
+1. **Hear pan and duration contrast** — Set both octave offsets to `0`. Keep default pan/duration.
+2. **Hear only register contrast** — Set pan both to `0`, durations both to `1.0`.
 3. **Modal exchange** — A = pentatonic minor / tonic-heavy, B = pentatonic major / color (see `#preset=trio`).
 4. **Monochrome wings** — Same scale and weights on A and B; only octave + pan differ. Good for checking crossing detection.
-5. **Extreme separation** — A octave −1, B octave +2; A filter 400, B filter 5000. Useful for teaching which events belong to which wing in a classroom demo.
+5. **Extreme separation** — Set A octave to −1 and B octave to +2. Useful for teaching which events belong to which wing in a classroom demo.
 
 Reset and Play after each change so you replay from the same seed.
 
@@ -265,10 +251,10 @@ Copy link after editing lobes to share an exact A/B setup.
 Default B octave offset is +1. Direction sets destination lobe; lobe sets register offset.
 
 **Do lobes affect voice 2 and 3?**  
-Yes. Y extrema and Z hits use position-based lobe (`x < 0` → A). They get the same octave/velocity/duration/pan/filter/scale/weight rules.
+Yes. Y extrema and Z hits use position-based lobe (`x < 0` → A). They get the same octave/velocity/duration/pan/scale/weight rules.
 
 **Can lobes change which notes fire?**  
-No. Only **Density** and **Voices** gate events. Lobes only change parameters of notes that already fired.
+No. Each enabled voice responds to its matching events. Lobes only change parameters of notes that already fired.
 
 **Does inherit mean “no scale”?**  
 No. Inherit means “use the **Harmony → Scale** value for this lobe.”
