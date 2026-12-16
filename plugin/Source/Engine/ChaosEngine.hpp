@@ -33,6 +33,7 @@ struct Config {
     double alpha = 15.6, m0 = -1.143, m1 = -0.714;
     double a = 0.2, b = 0.2, c = 5.7, d = 3.5, e = 0.25, f = 0.1;
     double gamma = 0.87;
+    double freqX = 1, freqY = 1, freqZ = 1;
     double dt = 0.01;
     double speed = 2.6;
     double x0 = 0.1, y0 = 0, z0 = 0;
@@ -144,6 +145,7 @@ private:
 
     Config config_ {};
     State state_ {};
+    double center_ = 0, qx_ = 0, qy_ = 0, qz_ = 0;
     double x0_ = 0.1, y0_ = 0, z0_ = 0, dt_ = 0.01;
     bool hasPrev_ = false;
     State prev_ {};

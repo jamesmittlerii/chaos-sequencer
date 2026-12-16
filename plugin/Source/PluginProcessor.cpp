@@ -133,7 +133,13 @@ juce::String LorenzAudioProcessor::presetFromConfig (const lorenz::Config& sourc
         attractor->setProperty ("alpha", source.alpha);
         attractor->setProperty ("gamma", source.gamma);
     }
-    else if (source.systemId != "circle")
+    else if (source.systemId == "circle")
+    {
+        attractor->setProperty ("freqX", source.freqX);
+        attractor->setProperty ("freqY", source.freqY);
+        attractor->setProperty ("freqZ", source.freqZ);
+    }
+    else
     {
         attractor->setProperty ("sigma", source.sigma);
         attractor->setProperty ("rho", source.rho);
@@ -209,6 +215,9 @@ lorenz::Config LorenzAudioProcessor::configFromPreset (const juce::var& preset) 
         take ("beta", next.beta);
         take ("alpha", next.alpha);
         take ("gamma", next.gamma);
+        take ("freqX", next.freqX);
+        take ("freqY", next.freqY);
+        take ("freqZ", next.freqZ);
         take ("m0", next.m0);
         take ("m1", next.m1);
         take ("a", next.a);

@@ -209,6 +209,14 @@ void ChaosEngine::resetTrajectory()
     state_.y = y0_;
     state_.z = z0_;
     state_.t = 0;
+    if (config_.systemId == "circle")
+    {
+        // Seed each oscillator's quadrature from the original tilted circle.
+        center_ = (x0_ + y0_ + z0_) / 3;
+        qx_ = (y0_ - z0_) / std::sqrt (3.0);
+        qy_ = (z0_ - x0_) / std::sqrt (3.0);
+        qz_ = (x0_ - y0_) / std::sqrt (3.0);
+    }
     const int warmup = static_cast<int> (std::lround ((system.warmup) / dt_));
     for (int i = 0; i < warmup; ++i)
         step();
@@ -250,9 +258,9 @@ ChaosEngine::State ChaosEngine::derivative (double x, double y, double z) const
     }
     else if (p.systemId == "circle")
     {
-        d.dx = (y - z) / std::sqrt (3.0);
-        d.dy = (z - x) / std::sqrt (3.0);
-        d.dz = (x - y) / std::sqrt (3.0);
+        d.dx = p.freqX * qx_;
+        d.dy = p.freqY * qy_;
+        d.dz = p.freqZ * qz_;
     }
     else if (p.systemId == "rossler")
     {
@@ -296,6 +304,22 @@ ChaosEngine::State ChaosEngine::derivative (double x, double y, double z) const
 ChaosEngine::State ChaosEngine::step()
 {
     const double dt = dt_;
+    if (config_.systemId == "circle")
+    {
+        auto rotate = [this, dt] (double& value, double& q, double frequency)
+        {
+            const double c = std::cos (frequency * dt), s = std::sin (frequency * dt);
+            const double offset = value - center_;
+            value = center_ + offset * c + q * s;
+            q = q * c - offset * s;
+            return frequency * q;
+        };
+        state_.dx = rotate (state_.x, qx_, config_.freqX);
+        state_.dy = rotate (state_.y, qy_, config_.freqY);
+        state_.dz = rotate (state_.z, qz_, config_.freqZ);
+        state_.t += dt;
+        return state_;
+    }
     const double x = state_.x, y = state_.y, z = state_.z;
     const auto k1 = derivative (x, y, z);
     const auto k2 = derivative (x + 0.5 * dt * k1.dx, y + 0.5 * dt * k1.dy, z + 0.5 * dt * k1.dz);

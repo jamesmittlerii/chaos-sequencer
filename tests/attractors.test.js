@@ -61,6 +61,42 @@ test("Circle follows three cosines 120 degrees apart at constant speed", () => {
   }
 });
 
+test("Lissajous 1:2:3 gives distinct bass, lead and percussion rates", () => {
+  const curve = new ChaoticAttractor("circle", { freqY: 2, freqZ: 3 });
+  const analyzer = new ChaosAnalyzer({ zThreshold: 0 });
+  const events = [];
+  analyzer.push(curve.state());
+  const phase = 2 * Math.PI / 3;
+  for (let i = 0; i < 1000; i++) {
+    const state = curve.step(2 * Math.PI / 1000);
+    const { x, y, z, t, dx, dy, dz } = state;
+    assert.ok(Math.abs(x - Math.cos(t)) < 1e-10);
+    assert.ok(Math.abs(y - Math.cos(2 * t + phase)) < 1e-10);
+    assert.ok(Math.abs(z - Math.cos(3 * t - phase)) < 1e-10);
+    assert.ok(Math.abs(dx + Math.sin(t)) < 1e-10);
+    assert.ok(Math.abs(dy + 2 * Math.sin(2 * t + phase)) < 1e-10);
+    assert.ok(Math.abs(dz + 3 * Math.sin(3 * t - phase)) < 1e-10);
+    events.push(...analyzer.push(state));
+  }
+  const count = type => events.filter(event => event.type === type).length;
+  assert.equal(count("x-crossing"), 2);
+  assert.equal(count("y-max") + count("y-min"), 4);
+  assert.equal(count("z-threshold"), 6);
+});
+
+test("live frequency changes preserve phase and clone independently", () => {
+  const curve = new ChaoticAttractor("circle");
+  const before = curve.step(0.7);
+  curve.setParams({ freqX: 2.5 });
+  assert.equal(curve.state().x, before.x);
+  const copy = curve.clone();
+  const next = curve.step(0.2);
+  assert.ok(Math.abs(next.x - Math.cos(0.7 + 2.5 * 0.2)) < 1e-12);
+  assert.deepEqual(copy.step(0.2), next);
+  curve.reset();
+  assert.deepEqual(curve.step(), new ChaoticAttractor("circle", { freqX: 2.5 }).step());
+});
+
 test("switching systems restores that system's parameters and seed", () => {
   const attractor = new ChaoticAttractor("lorenz", { sigma: 12 });
   attractor.setSystem("rossler", { a: 0.25 });

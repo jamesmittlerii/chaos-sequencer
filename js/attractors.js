@@ -1,5 +1,5 @@
 /**
- * Registry and fixed-step RK4 integrator for the supported chaotic flows.
+ * System registry with fixed-step RK4 for chaotic flows and exact oscillator rotations.
  * Every system exposes the same { x, y, z, t, dx, dy, dz } state shape.
  */
 
@@ -211,10 +211,14 @@ export const ATTRACTOR_SYSTEMS = {
   circle: {
     id: "circle",
     speedFactor: 3.401,
-    label: "Circle",
+    label: "Lissajous",
     initial: { x: 1, y: -0.5, z: -0.5 },
     dt: 0.01,
-    params: {},
+    params: {
+      freqX: parameter("X frequency", 1, 0.1, 8, 0.1, 1),
+      freqY: parameter("Y frequency", 1, 0.1, 8, 0.1, 1),
+      freqZ: parameter("Z frequency", 1, 0.1, 8, 0.1, 1),
+    },
     bounds: {
       x: [-1, 1],
       y: [-1, 1],
@@ -224,16 +228,25 @@ export const ATTRACTOR_SYSTEMS = {
     },
     viewBounds: { x: [-1.2, 1.2], y: [-1.2, 1.2], z: [-1.2, 1.2] },
     zThreshold: 0,
-    // Rotate about (1, 1, 1) at one radian per simulation unit.
-    derivatives: (x, y, z) => ({
-      dx: (y - z) / Math.sqrt(3),
-      dy: (z - x) / Math.sqrt(3),
-      dz: (x - y) / Math.sqrt(3),
+    // The quadrature component is the slope per radian, independent of speed.
+    derivatives: (x, y, z, p, q) => ({
+      dx: p.freqX * q.x,
+      dy: p.freqY * q.y,
+      dz: p.freqZ * q.z,
     }),
   },
 };
 
 export const ATTRACTOR_IDS = Object.keys(ATTRACTOR_SYSTEMS);
+
+// Exact harmonic rotation keeps phase continuous across live frequency edits.
+function rotateAxis(state, axis, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const q = state.quadrature;
+  const value = state[axis] - q.center;
+  state[axis] = q.center + value * c + q[axis] * s;
+  q[axis] = q[axis] * c - value * s;
+}
 
 export class ChaoticAttractor {
   constructor(systemId = "lorenz", config = {}) {
@@ -276,6 +289,14 @@ export class ChaoticAttractor {
     this.y = this.y0;
     this.z = this.z0;
     this.t = 0;
+    // Project the seed onto the old circle's rotation axis. This also
+    // preserves custom Circle seeds when the three frequencies match.
+    this.quadrature = this.systemId === "circle" ? {
+      center: (this.x + this.y + this.z) / 3,
+      x: (this.y - this.z) / Math.sqrt(3),
+      y: (this.z - this.x) / Math.sqrt(3),
+      z: (this.x - this.y) / Math.sqrt(3),
+    } : null;
     const warmupSteps = Math.round((this.definition.warmup ?? 0) / this.dt);
     for (let i = 0; i < warmupSteps; i++) this.step();
     this.t = 0;
@@ -283,10 +304,17 @@ export class ChaoticAttractor {
   }
 
   derivatives(x, y, z) {
-    return this.definition.derivatives(x, y, z, this.params);
+    return this.definition.derivatives(x, y, z, this.params, this.quadrature);
   }
 
   step(dt = this.dt) {
+    if (this.quadrature) {
+      rotateAxis(this, "x", this.params.freqX * dt);
+      rotateAxis(this, "y", this.params.freqY * dt);
+      rotateAxis(this, "z", this.params.freqZ * dt);
+      this.t += dt;
+      return this.state();
+    }
     const { x, y, z } = this;
     const k1 = this.derivatives(x, y, z);
     const k2 = this.derivatives(
@@ -330,6 +358,7 @@ export class ChaoticAttractor {
     copy.y = this.y;
     copy.z = this.z;
     copy.t = this.t;
+    if (this.quadrature) copy.quadrature = { ...this.quadrature };
     return copy;
   }
 }

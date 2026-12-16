@@ -201,6 +201,27 @@ int main (int argc, char** argv)
         }
     }
 
+    const double changeTime = circleEngine.latest().t;
+    circle.freqX = 1.5;
+    circle.freqY = 2;
+    circle.freqZ = 3;
+    circleEngine.setConfig (circle, false);
+    points.clear();
+    midi.clear();
+    if (! circleEngine.renderTo (4, 2000000, midi, points) || points.empty())
+        return 1;
+    for (const auto& point : points)
+    {
+        const double elapsed = point.t - changeTime;
+        if (std::abs (point.x - std::cos (changeTime + 1.5 * elapsed)) > 1e-8
+            || std::abs (point.y - std::cos (changeTime + 2 * elapsed + phase)) > 1e-8
+            || std::abs (point.z - std::cos (changeTime + 3 * elapsed - phase)) > 1e-8)
+        {
+            std::cerr << "Lissajous phase discontinuity\n";
+            return 1;
+        }
+    }
+
     std::cout << "engine fixture ok (" << ons.size() << " notes)\n";
     return 0;
 }

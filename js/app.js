@@ -48,6 +48,7 @@ function fillSelect(el, entries, selected) {
 
 function rangeText(input, digits) {
   const n = Number(input.value);
+  if (input.dataset.attractorParam?.startsWith("freq")) return n.toFixed(digits) + "×";
   if (input.id === "bpm") return n.toFixed(digits) + " BPM";
   if (input.id === "timingInfluence" || input.id.endsWith("Level")) return Math.round(n * 100) + "%";
   return n.toFixed(digits);
@@ -192,6 +193,7 @@ const generator = new EventGenerator([]);
 function renderAttractorParameters(systemId, values = {}) {
   const definition = ATTRACTOR_SYSTEMS[systemId] ?? ATTRACTOR_SYSTEMS.lorenz;
   const container = $("attractorParams");
+  $("lissajousHint").hidden = definition.id !== "circle";
   container.innerHTML = "";
   for (const [key, spec] of Object.entries(definition.params)) {
     const field = document.createElement("div");
@@ -751,6 +753,7 @@ function handleControlChange(event) {
     applyMappingFromUI();
   } else if (el.closest(".channel, .master")) applyAudioFromUI();
   else if (el.id === "speed") sequencer.setSpeed(attractor.playbackSpeed(num("speed")), playing ? attractor.t : 0);
+  else if (idle && !playing && !hostMode && el.dataset.attractorParam?.startsWith("freq")) resetSim();
   else if (el.id === "diagnostics") updateControls();
   else applyAll();
   if (hostMode) publishPreset(false);
