@@ -5,6 +5,11 @@
 set -euo pipefail
 
 version="${LORENZ_VERSION:?}"
+export PLUGINVAL="${PLUGINVAL:-$HOME/Applications/pluginval.app/Contents/MacOS/pluginval}"
+if [[ ! -x "$PLUGINVAL" ]]; then
+  echo "Set PLUGINVAL to the pluginval executable before packaging." >&2
+  exit 1
+fi
 app_id="${DEVELOPER_ID_APPLICATION:?}"
 installer_id="${DEVELOPER_ID_INSTALLER:?}"
 keychain="${KEYCHAIN_PATH:?}"
@@ -49,6 +54,13 @@ cp -R "$artefacts/AU/Lorenz.component" "$au_root/"
 cp -R "$artefacts/VST3/Lorenz.vst3" "$vst3_root/"
 sign_bundle "$au_root/Lorenz.component"
 sign_bundle "$vst3_root/Lorenz.vst3"
+
+echo "Validating signed Lorenz VST3 $version before packaging"
+"$build/vst3-tools/bin/Release/validator" "$vst3_root/Lorenz.vst3"
+"$PLUGINVAL" --strictness-level 10 --validate "$vst3_root/Lorenz.vst3"
+
+echo "Validating signed Lorenz AU $version before packaging"
+xcrun swift "$root/plugin/packaging/macos/validate-au.swift" "$version" "$au_root/Lorenz.component"
 
 pkgbuild \
   --root "$au_root" \

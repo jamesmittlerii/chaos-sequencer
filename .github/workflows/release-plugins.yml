@@ -67,6 +67,10 @@ jobs:
           set -euo pipefail
           ref="${GITHUB_REF_NAME#v}"
           if [[ ! "$ref" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+              echo "Expected a release tag like v1.2.3, got $GITHUB_REF_NAME" >&2
+              exit 1
+            fi
             ref="1.0.0"
           fi
           echo "value=$ref" >> "$GITHUB_OUTPUT"
@@ -79,8 +83,23 @@ jobs:
             -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
             -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
           cmake --build plugin/build --config Release --parallel 4 \
-            --target LorenzMIDI_AU --target LorenzMIDI_VST3 --target lorenz_engine_test
-          plugin/build/lorenz_engine_test
+            --target LorenzMIDI_AU LorenzMIDI_VST3 lorenz_engine_test lorenz_host_test
+
+      - name: Test engine and plugin host
+        run: ctest --test-dir plugin/build -C Release --output-on-failure --no-tests=error
+
+      - name: Build Steinberg VST3 validator
+        run: bash plugin/tools/build-validator.sh
+
+      - name: Install pluginval for AU and VST3 checks
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o pluginval_macOS.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          echo "3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f  pluginval_macOS.zip" | shasum -a 256 -c -
+          ditto -x -k pluginval_macOS.zip pluginval
+          codesign --verify --deep --strict pluginval/pluginval.app
+          echo "PLUGINVAL=$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval" >> "$GITHUB_ENV"
 
       - name: Import Developer ID certificate
         env:
@@ -120,7 +139,7 @@ jobs:
           security find-identity -v -p codesigning "$keychain"
           security find-identity -v -p basic "$keychain"
 
-      - name: Notarize and package
+      - name: Sign and validate AU and VST3, package and notarize
         env:
           LORENZ_VERSION: ${{ steps.version.outputs.value }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -174,6 +193,10 @@ jobs:
           set -euo pipefail
           ref="${GITHUB_REF_NAME#v}"
           if [[ ! "$ref" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+              echo "Expected a release tag like v1.2.3, got $GITHUB_REF_NAME" >&2
+              exit 1
+            fi
             ref="1.0.0"
           fi
           echo "value=$ref" >> "$GITHUB_OUTPUT"
@@ -204,12 +227,33 @@ jobs:
           $ErrorActionPreference = "Stop"
           cmake -S plugin -B plugin/build -G "Visual Studio 18 2026" -A x64 -DLORENZ_VERSION="${{ steps.version.outputs.value }}"
           if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
-          cmake --build plugin/build --config Release --target LorenzMIDI_VST3 --target lorenz_engine_test
+          cmake --build plugin/build --config Release --target LorenzMIDI_VST3 lorenz_engine_test lorenz_host_test
           if ($LASTEXITCODE -ne 0) { throw "cmake build failed" }
-          $test = Get-ChildItem plugin\build -Recurse -Filter lorenz_engine_test.exe | Select-Object -First 1
-          if (-not $test) { throw "lorenz_engine_test.exe was not built" }
-          & $test.FullName
-          if ($LASTEXITCODE -ne 0) { throw "engine test failed" }
+
+      - name: Test engine and plugin host
+        run: ctest --test-dir plugin/build -C Release --output-on-failure --no-tests=error
+
+      - name: Build and run Steinberg VST3 validator
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash plugin/tools/build-validator.sh
+          plugin/build/vst3-tools/bin/Release/validator.exe "$PWD/plugin/build/LorenzMIDI_artefacts/Release/VST3/Lorenz.vst3"
+
+      - name: Validate VST3 with pluginval level 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:RUNNER_TEMP "pluginval_Windows.zip"
+          $dir = Join-Path $env:RUNNER_TEMP "pluginval"
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne "c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab") {
+            throw "pluginval archive checksum mismatch"
+          }
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $bundle = (Resolve-Path "plugin/build/LorenzMIDI_artefacts/Release/VST3/Lorenz.vst3").Path
+          & (Join-Path $dir "pluginval.exe") --strictness-level 10 --validate $bundle
+          if ($LASTEXITCODE -ne 0) { throw "VST3 failed pluginval level 10" }
 
       - name: Package unsigned installer
         shell: pwsh

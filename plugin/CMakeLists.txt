@@ -74,7 +74,7 @@ add_executable(lorenz_engine_test
 target_include_directories(lorenz_engine_test PRIVATE Source)
 target_compile_definitions(lorenz_engine_test PRIVATE LORENZ_FIXTURE="${CMAKE_SOURCE_DIR}/tests/lorenz-fixture.csv")
 
-juce_add_console_app(lorenz_host_test)
+juce_add_console_app(lorenz_host_test NEEDS_WEBVIEW2 TRUE)
 target_sources(lorenz_host_test PRIVATE
     tests/host_test.cpp
     Source/Engine/ChaosEngine.cpp
@@ -84,6 +84,7 @@ target_include_directories(lorenz_host_test PRIVATE Source)
 target_compile_definitions(lorenz_host_test PRIVATE
     JUCE_WEB_BROWSER=1
     JUCE_USE_CURL=0
+    JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     JUCE_MODAL_LOOPS_PERMITTED=1
     LORENZ_WEB_ROOT="${CMAKE_SOURCE_DIR}/.."
     LORENZ_FIXTURE="${CMAKE_SOURCE_DIR}/tests/lorenz-fixture.csv"
@@ -93,3 +94,7 @@ target_link_libraries(lorenz_host_test PRIVATE
     juce::juce_gui_extra
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
+
+enable_testing()
+add_test(NAME engine COMMAND lorenz_engine_test)
+add_test(NAME host COMMAND lorenz_host_test)

@@ -186,6 +186,10 @@ int main (int argc, char** argv)
     if (! harness.processor.isMidiEffect() || ! harness.processor.producesMidi() || harness.processor.acceptsMidi())
         return fail ("MIDI effect flags are wrong");
 
+    for (int i = 0; i < harness.processor.getNumPrograms(); ++i)
+        if (harness.processor.getProgramName (i).trim().isEmpty())
+            return fail ("every advertised program needs a name");
+
     Harness au (juce::AudioProcessor::wrapperType_AudioUnit);
     if (au.processor.getBusCount (true) != 0 || au.processor.getBusCount (false) != 0)
         return fail ("AU MIDI processor must leave the timing bus to JUCE");
