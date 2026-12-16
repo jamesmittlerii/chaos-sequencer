@@ -18,6 +18,15 @@ func run(_ executable: String, _ arguments: [String]) throws {
     }
 }
 
+func systemTool(_ name: String) throws -> String {
+    let searchPath = ProcessInfo.processInfo.environment["PATH"] ?? ""
+    for directory in searchPath.split(separator: ":") where directory.hasPrefix("/") {
+        let path = URL(fileURLWithPath: String(directory)).appendingPathComponent(name).path
+        if FileManager.default.isExecutableFile(atPath: path) { return path }
+    }
+    throw ValidationError("Missing macOS tool on PATH: \(name)")
+}
+
 func fourCC(_ code: String) -> UInt32 {
     code.utf8.reduce(0) { ($0 << 8) | UInt32($1) }
 }
@@ -60,7 +69,7 @@ func validate(version: String, source: URL?) throws {
     defer {
         if source != nil { try? files.removeItem(at: installed) }
     }
-    try run("/usr/bin/codesign", ["--verify", "--strict", "--verbose", installed.path])
+    try run(systemTool("codesign"), ["--verify", "--strict", "--verbose", installed.path])
 
     var query = AudioComponentDescription(componentType: kAudioUnitType_MIDIProcessor,
         componentSubType: fourCC("LzSq"), componentManufacturer: fourCC("LnFr"),
@@ -82,7 +91,7 @@ func validate(version: String, source: URL?) throws {
                   registered.componentFlags & AudioComponentFlags.sandboxSafe.rawValue != 0 else {
                 throw ValidationError("Expected sandbox-safe Rheosoft: Lorenz \(version) in the AU registry")
             }
-            try run("/usr/bin/auval", ["-v", "aumi", "LzSq", "LnFr"])
+            try run(systemTool("auval"), ["-v", "aumi", "LzSq", "LnFr"])
             // Use the registered AU identifier before the staged component is removed.
             if let pluginval = ProcessInfo.processInfo.environment["PLUGINVAL"] {
                 try run(pluginval, ["--strictness-level", "10", "--validate", "AudioUnit:MidiEffects/aumi,LzSq,LnFr"])

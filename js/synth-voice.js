@@ -115,31 +115,7 @@ export class SynthVoice {
       src.stop(stopAt);
       nodes.src = src;
     } else {
-      const osc = ctx.createOscillator();
-      if (kick) {
-        // A fast pitch drop gives the attack a click before the low tail.
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(155, when);
-        osc.frequency.exponentialRampToValueAtTime(65, when + 0.025);
-        osc.frequency.exponentialRampToValueAtTime(50, when + 0.1);
-      } else {
-        osc.type = waveform;
-        osc.frequency.setValueAtTime(freq, when);
-      }
-
-      const fm = note.fmAmount ?? this.fmAmount;
-      if (!kick && fm > 0) {
-        const mod = ctx.createOscillator();
-        const modGain = ctx.createGain();
-        mod.frequency.setValueAtTime(freq * this.fmRatio, when);
-        modGain.gain.setValueAtTime(fm * freq, when);
-        mod.connect(modGain);
-        modGain.connect(osc.frequency);
-        mod.start(when);
-        mod.stop(stopAt);
-        nodes.mod = mod;
-      }
-
+      const osc = this._createOscillator(nodes, waveform, freq, note.fmAmount ?? this.fmAmount, when);
       osc.connect(filter);
       osc.start(when);
       osc.stop(stopAt);
@@ -149,6 +125,34 @@ export class SynthVoice {
     this._active.push(nodes);
     this._prune(when);
     return nodes;
+  }
+
+  _createOscillator(nodes, waveform, freq, fm, when) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    if (waveform === "kick") {
+      // A fast pitch drop gives the attack a click before the low tail.
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(155, when);
+      osc.frequency.exponentialRampToValueAtTime(65, when + 0.025);
+      osc.frequency.exponentialRampToValueAtTime(50, when + 0.1);
+    } else {
+      osc.type = waveform;
+      osc.frequency.setValueAtTime(freq, when);
+    }
+
+    if (waveform !== "kick" && fm > 0) {
+      const mod = ctx.createOscillator();
+      const modGain = ctx.createGain();
+      mod.frequency.setValueAtTime(freq * this.fmRatio, when);
+      modGain.gain.setValueAtTime(fm * freq, when);
+      mod.connect(modGain);
+      modGain.connect(osc.frequency);
+      mod.start(when);
+      mod.stop(nodes.stopAt);
+      nodes.mod = mod;
+    }
+    return osc;
   }
 
   modulateFilter(cutoff, when) {

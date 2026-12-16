@@ -176,6 +176,8 @@ button.danger { color: var(--ember); }
 }
 
 .projection-switch {
+  margin: 0;
+  min-width: 0;
   position: absolute;
   top: 9px;
   right: 9px;

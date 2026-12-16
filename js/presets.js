@@ -79,7 +79,7 @@ export function presetInitial(params, defaults) {
   };
 }
 
-export function capturePreset(name = "", initial) {
+export function capturePreset(name, initial) {
   const params = initial ? { x0: initial.x, y0: initial.y, z0: initial.z } : {};
   for (const id of CONTROL_IDS) {
     const el = document.getElementById(id);
@@ -243,6 +243,16 @@ export function exportPresetBank() {
   return { type: BANK_TYPE, v: 1, presets };
 }
 
+function numberedCopyName(original, merged, incoming) {
+  let number = 2;
+  let candidate;
+  do {
+    const suffix = ` (${number++})`;
+    candidate = original.slice(0, 64 - suffix.length) + suffix;
+  } while (merged.has(candidate) || incoming.has(candidate));
+  return candidate;
+}
+
 export function prepareBankImport(bank) {
   if (bank?.type !== BANK_TYPE || bank.v !== 1 ||
       !Array.isArray(bank.presets) || !bank.presets.length) {
@@ -272,13 +282,7 @@ export function prepareBankImport(bank) {
         let name = preset.name;
         if (merged.has(name)) {
           if (policy === "skip") continue;
-          if (policy === "both") {
-            let n = 2;
-            do {
-              const suffix = ` (${n++})`;
-              name = preset.name.slice(0, 64 - suffix.length) + suffix;
-            } while (merged.has(name) || names.has(name));
-          }
+          if (policy === "both") name = numberedCopyName(name, merged, names);
         }
         merged.set(name, { ...preset, name });
         imported++;
