@@ -13,7 +13,7 @@
 
 class LorenzAudioProcessor : public juce::AudioProcessor {
 public:
-    LorenzAudioProcessor();
+    explicit LorenzAudioProcessor (WrapperType format = juce::PluginHostType::getPluginLoadedAs());
     ~LorenzAudioProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

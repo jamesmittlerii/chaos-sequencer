@@ -6,7 +6,7 @@
 AppId={{B8E4C1A2-7F3D-4A61-9C0E-5D2A6F8B1E40}
 AppName=Lorenz
 AppVersion={#AppVersion}
-AppPublisher=Lorenz
+AppPublisher=Rheosoft
 DefaultDirName={autopf}\Lorenz
 DisableProgramGroupPage=yes
 CreateAppDir=no

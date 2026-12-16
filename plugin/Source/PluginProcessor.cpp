@@ -67,8 +67,11 @@ void readLobe (lorenz::LobeConfig& lobe, const juce::var& params, const char* pr
 
 } // namespace
 
-LorenzAudioProcessor::LorenzAudioProcessor()
-    : AudioProcessor (BusesProperties()
+// JUCE adds the AU MIDI processor's timing output itself and advertises zero
+// audio inputs. Live's VST3 effect instead requires silent stereo buses.
+LorenzAudioProcessor::LorenzAudioProcessor (WrapperType format)
+    : AudioProcessor (format == wrapperType_AudioUnit ? BusesProperties()
+                      : BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
@@ -86,8 +89,9 @@ void LorenzAudioProcessor::releaseResources() {}
 
 bool LorenzAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // Live refuses an Fx VST3 that has no audio input ("no valid audio input bus").
-    // The buses stay silent: processBlock clears them and the notes go out as MIDI.
+    if (getBusCount (true) == 0)
+        return layouts.inputBuses.isEmpty() && layouts.outputBuses.isEmpty();
+
     const auto in = layouts.getMainInputChannelSet();
     const auto out = layouts.getMainOutputChannelSet();
     if (in != out)

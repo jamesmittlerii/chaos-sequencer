@@ -33,7 +33,8 @@ struct Harness {
     int block = 256;
     double time = 0;
 
-    Harness()
+    explicit Harness (juce::AudioProcessor::WrapperType format = juce::AudioProcessor::wrapperType_VST3)
+        : processor (format)
     {
         processor.setRateAndBufferSizeDetails (sampleRate, block);
         processor.prepareToPlay (sampleRate, block);
@@ -151,7 +152,14 @@ static int runUi()
         {
             asked = true;
             static_cast<LorenzAudioProcessorEditor*> (editor)->evaluate (
-                "JSON.stringify({host:document.body.classList.contains('plugin-host'),presets:document.getElementById('catalogSelect').options.length,canvas:!!document.getElementById('attractor'),synth:getComputedStyle(document.querySelector('details.panel.browser-only')).display,play:getComputedStyle(document.getElementById('playBtn')).display,banner:getComputedStyle(document.querySelector('.plugin-only')).display})",
+                R"(JSON.stringify({
+                    host: document.body.classList.contains('plugin-host'),
+                    presets: document.getElementById('presetSelect').options.length,
+                    canvas: !!document.getElementById('attractor'),
+                    synth: getComputedStyle(document.querySelector('details.panel.browser-only')).display,
+                    play: getComputedStyle(document.getElementById('playBtn')).display,
+                    banner: getComputedStyle(document.querySelector('.plugin-only')).display
+                }))",
                 [&report] (juce::String value) { report = value; });
         }
         if (report != "pending")
@@ -177,6 +185,12 @@ int main (int argc, char** argv)
         return fail ("expected silent stereo buses so Ableton can open the VST3");
     if (! harness.processor.isMidiEffect() || ! harness.processor.producesMidi() || harness.processor.acceptsMidi())
         return fail ("MIDI effect flags are wrong");
+
+    Harness au (juce::AudioProcessor::wrapperType_AudioUnit);
+    if (au.processor.getBusCount (true) != 0 || au.processor.getBusCount (false) != 0)
+        return fail ("AU MIDI processor must leave the timing bus to JUCE");
+    if (play (au, 16.0).size() != fixture.size())
+        return fail ("AU MIDI processor did not generate the expected notes");
 
     // The editor is never created. Playback has to come from processBlock.
     auto notes = play (harness, 16.0);

@@ -17,10 +17,11 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(LorenzMIDI
-    COMPANY_NAME "Lorenz"
+    COMPANY_NAME "Rheosoft"
     BUNDLE_ID com.lorenz.midi
     IS_SYNTH FALSE
     IS_MIDI_EFFECT TRUE
+    AU_SANDBOX_SAFE TRUE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT TRUE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
