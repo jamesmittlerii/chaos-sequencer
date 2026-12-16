@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o pluginval_macOS.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o pluginval_macOS.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
           echo "3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f  pluginval_macOS.zip" | shasum -a 256 -c -
           ditto -x -k pluginval_macOS.zip pluginval
           codesign --verify --deep --strict pluginval/pluginval.app
@@ -252,8 +252,10 @@ jobs:
           }
           Expand-Archive -Path $zip -DestinationPath $dir
           $bundle = (Resolve-Path "plugin/build/LorenzMIDI_artefacts/Release/VST3/Lorenz.vst3").Path
-          & (Join-Path $dir "pluginval.exe") --strictness-level 10 --validate $bundle
-          if ($LASTEXITCODE -ne 0) { throw "VST3 failed pluginval level 10" }
+          # pluginval is a Windows GUI executable. Wait for its actual exit code.
+          $validation = Start-Process -FilePath (Join-Path $dir "pluginval.exe") -Wait -PassThru -NoNewWindow `
+            -ArgumentList @("--strictness-level", "10", "--validate", ('"{0}"' -f $bundle))
+          if ($validation.ExitCode -ne 0) { throw "VST3 failed pluginval level 10 (exit $($validation.ExitCode))" }
 
       - name: Package unsigned installer
         shell: pwsh
