@@ -175,6 +175,32 @@ int main (int argc, char** argv)
         }
     }
 
+    auto circle = lorenz::Config::websiteDefault();
+    circle.systemId = "circle";
+    circle.x0 = 1;
+    circle.y0 = circle.z0 = -0.5;
+    circle.zThreshold = 0;
+    lorenz::ChaosEngine circleEngine;
+    circleEngine.setConfig (circle, true);
+    midi.clear();
+    points.clear();
+    if (! circleEngine.renderTo (3, 2000000, midi, points) || points.empty() || noteOns (midi).empty())
+    {
+        std::cerr << "Circle failed to produce points and notes\n";
+        return 1;
+    }
+    const double phase = 2 * std::acos (-1.0) / 3;
+    for (const auto& point : points)
+    {
+        if (std::abs (point.x - std::cos (point.t)) > 1e-8
+            || std::abs (point.y - std::cos (point.t + phase)) > 1e-8
+            || std::abs (point.z - std::cos (point.t - phase)) > 1e-8)
+        {
+            std::cerr << "Circle trajectory mismatch\n";
+            return 1;
+        }
+    }
+
     std::cout << "engine fixture ok (" << ons.size() << " notes)\n";
     return 0;
 }

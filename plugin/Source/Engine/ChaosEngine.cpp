@@ -62,6 +62,9 @@ const std::vector<int>& scaleIntervals (const std::string& name)
         { "minor", { 0, 2, 3, 5, 7, 8, 10 } },
         { "pentatonic-major", { 0, 2, 4, 7, 9 } },
         { "pentatonic-minor", { 0, 3, 5, 7, 10 } },
+        { "blues-major", { 0, 2, 3, 4, 7, 9 } },
+        { "blues-minor", { 0, 3, 5, 6, 7, 10 } },
+        { "hirajoshi", { 0, 2, 3, 7, 8 } },
         { "whole-tone", { 0, 2, 4, 6, 8, 10 } },
     };
     const auto it = scales.find (name);
@@ -107,6 +110,7 @@ const SystemDef& systemDef (const std::string& id)
         { "aizawa", 0.1, 0, 0, 0.01, 0, 0.75, 0, 2.366, { -1.6, 1.6, -1.6, 1.6, -0.5, 2, 0.7, 6, 0.1, 2.1 } },
         { "halvorsen", -5, 0, 0, 0.002, 0, -2, 0, 1.047, { -14, 7, -14, 7, -14, 7, 8, 120, 4, 17 } },
         { "rabinovich", -1, 0, 0.5, 0.001, 236, 0.5, -1.1, 2.290, { -2, 0, -0.5, 2.6, 0, 1.5, 0.3, 4.7, 1, 2.8 } },
+        { "circle", 1, -0.5, -0.5, 0.01, 0, 0, 0, 3.401, { -1, 1, -1, 1, -1, 1, 0, 2, 0, 2 } },
     };
     for (const auto& system : systems)
         if (id == system.id)
@@ -243,6 +247,12 @@ ChaosEngine::State ChaosEngine::derivative (double x, double y, double z) const
         d.dx = p.alpha * (y - x - h);
         d.dy = x - y + z;
         d.dz = -p.beta * y;
+    }
+    else if (p.systemId == "circle")
+    {
+        d.dx = (y - z) / std::sqrt (3.0);
+        d.dy = (z - x) / std::sqrt (3.0);
+        d.dz = (x - y) / std::sqrt (3.0);
     }
     else if (p.systemId == "rossler")
     {

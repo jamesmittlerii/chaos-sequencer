@@ -4,7 +4,7 @@ import { ATTRACTOR_IDS, ATTRACTOR_SYSTEMS, ChaoticAttractor } from "../js/attrac
 import { Sequencer } from "../js/sequencer.js";
 import { ChaosAnalyzer } from "../js/chaos-analyzer.js";
 
-test("registry contains all seven source systems", () => {
+test("registry contains all eight source systems", () => {
   assert.deepEqual(ATTRACTOR_IDS, [
     "lorenz",
     "chua",
@@ -13,6 +13,7 @@ test("registry contains all seven source systems", () => {
     "aizawa",
     "halvorsen",
     "rabinovich",
+    "circle",
   ]);
 });
 
@@ -45,6 +46,18 @@ test("every system is deterministic, finite, and produces musical events promptl
       `${systemId} must produce Lead events`,
     );
     assert.ok(eventTypes.has("z-threshold"), `${systemId} must produce Perc events`);
+  }
+});
+
+test("Circle follows three cosines 120 degrees apart at constant speed", () => {
+  const circle = new ChaoticAttractor("circle");
+  const phase = 2 * Math.PI / 3;
+  for (let i = 0; i < 2000; i++) {
+    const { x, y, z, t, dx, dy, dz } = circle.step();
+    assert.ok(Math.abs(x - Math.cos(t)) < 1e-8);
+    assert.ok(Math.abs(y - Math.cos(t + phase)) < 1e-8);
+    assert.ok(Math.abs(z - Math.cos(t - phase)) < 1e-8);
+    assert.ok(Math.abs(Math.hypot(dx, dy, dz) - Math.sqrt(1.5)) < 1e-8);
   }
 });
 

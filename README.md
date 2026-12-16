@@ -1,6 +1,8 @@
 # Lorenz — chaotic sequencer
 
-A real-time generative music system. Choose Lorenz, Chua, Rössler, Thomas, Aizawa, Halvorsen, or Rabinovich–Fabrikant; the selected flow is analyzed for geometric events and mapped onto notes, rhythm, Web MIDI, and a simple synthesizer.
+A real-time generative music system. Choose Circle, Lorenz, Chua, Rössler, Thomas, Aizawa, Halvorsen, or Rabinovich–Fabrikant. The sequencer maps geometric events to notes and rhythms for Web MIDI and a simple synthesizer.
+
+For a predictable first example, select **Circle** under **Attractor** and set **Simulation speed** to 0.5 for a lap of about 3.7 seconds. Watch X cross zero, Y reach its peaks and valleys, and Z cross the threshold. The same events recur each lap. The circle is tilted in 3D, so it looks like an ellipse in the XY and XZ views.
 
 The attractor never writes the audio waveform. It only produces a stream of `(x, y, z)` states. Music is derived from features of that trajectory.
 

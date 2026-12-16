@@ -90,7 +90,7 @@ If a note surprises you, find it in the log and read `y` and `dir`. You are look
 Under **Harmony**:
 
 - **Root** is the tonic (default `C`).
-- **Scale** is the set of allowed degrees: chromatic, major, minor, pentatonic major, pentatonic minor, whole tone.
+- **Scale** is the set of allowed degrees: chromatic, major, minor, pentatonic major, pentatonic minor, blues major, blues minor, Hirajoshi, and whole tone.
 
 Default is **C pentatonic minor**. That is a small palette, which is why the bass line feels coherent even though timing is irregular.
 
@@ -134,7 +134,7 @@ Scale override **inherit** means “use the global Harmony scale.”
 
 ## 6. Tempo is not BPM (until you ask for it)
 
-**Simulation speed** (0.2–6) controls how fast the attractor moves during playback. At the same setting, the seven systems cover roughly the same average distance per second relative to their 3D view bounds. Each system has a fixed multiplier calibrated at its default parameters, with Lorenz at 1×. Changing the parameters can still change the pace. Trigger rates vary with the shape of each trajectory.
+**Simulation speed** (0.2–6) controls how fast the attractor moves during playback. At the same setting, the eight systems cover roughly the same average distance per second relative to their 3D view bounds. Each system has a fixed multiplier calibrated at its default parameters, with Lorenz at 1×. Changing the parameters can still change the pace. Trigger rates vary with the shape of each trajectory.
 
 Saved speeds use the slider value. Older non-Lorenz presets play at the new normalized pace.
 
@@ -319,7 +319,7 @@ Stages are intentionally separate. Musical code does not live in the integrator;
 | `js/visualizer.js` | Trail, event marks, piano-roll timeline |
 | `js/app.js` | UI wiring |
 
-Choose a registered chaotic flow by constructing `ChaoticAttractor` with its system ID. Each registry entry supplies its equations, initial state, integration step, and mapping bounds.
+Choose a registered flow by constructing `ChaoticAttractor` with its system ID. Each registry entry supplies its equations, initial state, integration step, and mapping bounds.
 
 Local development (ES modules will not load from `file://`):
 

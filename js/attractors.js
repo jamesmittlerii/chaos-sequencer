@@ -208,6 +208,29 @@ export const ATTRACTOR_SYSTEMS = {
       dz: -2 * z * (p.alpha + x * y),
     }),
   },
+  circle: {
+    id: "circle",
+    speedFactor: 3.401,
+    label: "Circle",
+    initial: { x: 1, y: -0.5, z: -0.5 },
+    dt: 0.01,
+    params: {},
+    bounds: {
+      x: [-1, 1],
+      y: [-1, 1],
+      z: [-1, 1],
+      velocity: [0, 2],
+      distance: [0, 2],
+    },
+    viewBounds: { x: [-1.2, 1.2], y: [-1.2, 1.2], z: [-1.2, 1.2] },
+    zThreshold: 0,
+    // Rotate about (1, 1, 1) at one radian per simulation unit.
+    derivatives: (x, y, z) => ({
+      dx: (y - z) / Math.sqrt(3),
+      dy: (z - x) / Math.sqrt(3),
+      dz: (x - y) / Math.sqrt(3),
+    }),
+  },
 };
 
 export const ATTRACTOR_IDS = Object.keys(ATTRACTOR_SYSTEMS);

@@ -168,6 +168,23 @@ test("musical note conversions use standard MIDI tuning", () => {
   assert.throws(() => noteNameToMidi("H"), /Unknown note name/);
 });
 
+test("blues and Hirajoshi map each degree globally and as lobe overrides", () => {
+  for (const [scaleName, notes] of Object.entries({
+    "blues-major": [60, 62, 63, 64, 67, 69],
+    "blues-minor": [60, 63, 65, 66, 67, 70],
+    hirajoshi: [60, 62, 63, 67, 68],
+  })) {
+    for (const config of [{ scaleName }, { lobeA: { scale: scaleName } }]) {
+      const mapper = new MusicalMapper({ ...config, octaveRange: [4, 4] });
+      const actual = notes.map((_, i) => {
+        const y = -27 + 54 * (i + 0.5) / notes.length;
+        return mapper.map(chaosEvent({ lobe: "A", y })).midi;
+      });
+      assert.deepEqual(actual, notes, scaleName);
+    }
+  }
+});
+
 test("musical mapping respects lobe configuration and clamps output", () => {
   const mapper = new MusicalMapper({
     rootName: "D",
