@@ -278,6 +278,8 @@ To add one: save `presets/my-pad.json`, list `{ "id": "my-pad", "name": "My pad"
 
 Choose **Save…**, enter a name and select **Save locally**. Pick it from **My presets** to reload it. Use the arrows to step through factory and local presets. The **•••** menu contains **Delete local**, **Copy link**, and JSON import and export. Local presets use `localStorage`. They do not upload anywhere. Clearing site data deletes them. To move a local preset to another machine, **Copy link** or **Export JSON**.
 
+To transfer **My presets** together, choose **••• → Export All**. Send `lorenz-presets.json` to the other device, then choose **••• → Import Bank** and review the matching names. Skip keeps existing saves, Keep both numbers incoming copies, and Replace overwrites only matching names. Import leaves the current sound unchanged. Factory presets and unsaved edits are excluded.
+
 **Import JSON** loads a file you (or someone) exported. The object looks like `{ "v": 1, "name": "…", "params": { … } }`.
 
 ---

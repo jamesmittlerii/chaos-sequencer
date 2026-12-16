@@ -10,6 +10,8 @@ import {
   decodeState,
   deleteLocalPreset,
   encodeState,
+  exportPresetBank,
+  prepareBankImport,
   fetchCatalogIndex,
   fetchCatalogPreset,
   listLocalPresets,
@@ -383,5 +385,65 @@ test("every voice preserves noise, snare and kick through share links", async ()
       applyPresetToDom(saved);
       for (const control of Object.values(controls)) assert.equal(control.value, sound);
     }
+  });
+});
+
+test("a JSON bank transfers saved settings and names between browsers", async () => {
+  const source = await withGlobals({ localStorage: memoryStorage() }, () => {
+    assert.throws(exportPresetBank, /Save a local preset/);
+    saveLocalPreset("夜 🎹", trioPreset);
+    saveLocalPreset("__proto__", defaultPreset);
+    return { json: JSON.stringify(exportPresetBank()), saved: listLocalPresets() };
+  });
+  await withGlobals({ localStorage: memoryStorage() }, () => {
+    const preview = prepareBankImport(JSON.parse(source.json));
+    assert.deepEqual(listLocalPresets(), {});
+    assert.deepEqual(preview.conflicts, []);
+    assert.equal(preview.commit(), 2);
+    assert.deepEqual(listLocalPresets(), source.saved);
+  });
+});
+
+test("bank conflicts skip by default, keep both without stealing names, or replace", async () => {
+  const bank = await withGlobals({ localStorage: memoryStorage() }, () => {
+    saveLocalPreset("Jam", trioPreset);
+    saveLocalPreset("Jam (2)", defaultPreset);
+    return exportPresetBank();
+  });
+  for (const policy of [undefined, "both", "replace"]) {
+    await withGlobals({ localStorage: memoryStorage() }, () => {
+      saveLocalPreset("Jam", defaultPreset);
+      saveLocalPreset("Other", defaultPreset);
+      const preview = prepareBankImport(bank);
+      assert.deepEqual(preview.conflicts, ["Jam"]);
+      assert.equal(preview.commit(policy), policy ? 2 : 1);
+      const saved = listLocalPresets();
+      assert.deepEqual(saved.Other.params, defaultPreset.params);
+      assert.deepEqual(saved.Jam.params, policy === "replace" ? trioPreset.params : defaultPreset.params);
+      assert.deepEqual(saved["Jam (2)"].params, defaultPreset.params);
+      if (policy === "both") assert.deepEqual(saved["Jam (3)"].params, trioPreset.params);
+    });
+  }
+});
+
+test("invalid banks, concurrent saves and quota errors leave local presets intact", async () => {
+  const storage = memoryStorage();
+  await withGlobals({ localStorage: storage }, () => {
+    saveLocalPreset("Original", defaultPreset);
+    const bank = exportPresetBank();
+    const before = listLocalPresets();
+    for (const invalid of [defaultPreset, { ...bank, v: 99 }, { ...bank, presets: [] },
+      { ...bank, presets: [...bank.presets, ...bank.presets] },
+      { ...bank, presets: [...bank.presets, { v: 2, name: "Bad", params: [] }] }]) {
+      assert.throws(() => prepareBankImport(invalid));
+    }
+    assert.deepEqual(listLocalPresets(), before);
+    const preview = prepareBankImport(bank);
+    saveLocalPreset("Other tab", trioPreset);
+    const latest = listLocalPresets();
+    assert.throws(() => preview.commit("replace"), /changed/);
+    storage.setItem = () => { throw new Error("quota"); };
+    assert.throws(() => prepareBankImport(bank).commit("both"), /quota/);
+    assert.deepEqual(listLocalPresets(), latest);
   });
 });

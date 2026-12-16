@@ -13,6 +13,8 @@ import {
   capturePreset as captureControls,
   presetInitial,
   deleteLocalPreset,
+  exportPresetBank,
+  prepareBankImport,
   fetchCatalogIndex,
   fetchCatalogPreset,
   listLocalPresets,
@@ -793,7 +795,12 @@ $("deletePresetBtn").onclick = () => {
   if (!picker.value.startsWith("local:")) return;
   const name = picker.value.slice(6);
   if (!confirm(`Delete “${name}” from this browser?`)) return;
-  deleteLocalPreset(name);
+  try {
+    deleteLocalPreset(name);
+  } catch (err) {
+    setPresetStatus(err.message);
+    return;
+  }
   refreshPresets("");
   menu.open = false;
   setPresetStatus(`Deleted “${name}”.`);
@@ -817,14 +824,69 @@ picker.addEventListener("change", async () => {
   }
 });
 
-$("exportPresetBtn").addEventListener("click", () => {
-  const preset = capturePreset($("presetName").value.trim());
-  const blob = new Blob([JSON.stringify(preset, null, 2)], { type: "application/json" });
+function downloadJson(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `${(preset.name || "chaos-preset").replace(/\s+/g, "-")}.json`;
+  a.download = filename;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$("exportBankBtn").onclick = () => {
+  menu.open = false;
+  try {
+    const bank = exportPresetBank();
+    downloadJson(bank, "lorenz-presets.json");
+    setPresetStatus(`Exported ${bank.presets.length} local preset${bank.presets.length === 1 ? "" : "s"}.`);
+  } catch (err) {
+    setPresetStatus(err.message);
+  }
+};
+
+$("importBankBtn").onclick = () => $("importBankFile").click();
+$("importBankFile").onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  menu.open = false;
+  try {
+    const preview = prepareBankImport(JSON.parse(await file.text()));
+    const dialog = $("bankDialog");
+    const matches = preview.conflicts.length;
+    $("bankSummary").textContent = `This bank contains ${preview.count} preset${preview.count === 1 ? "" : "s"}. Your current sound will stay unchanged.`;
+    $("bankDuplicates").hidden = !matches;
+    $("bankPolicy").value = "skip";
+    dialog.querySelector("details").open = false;
+    $("bankConflictCount").textContent = `${matches} matching name${matches === 1 ? "" : "s"}`;
+    $("bankConflictNames").replaceChildren(...preview.conflicts.map(name => {
+      const li = document.createElement("li");
+      li.textContent = name;
+      return li;
+    }));
+    dialog.returnValue = "";
+    dialog.onclose = () => {
+      dialog.onclose = null;
+      if (dialog.returnValue !== "import") return;
+      try {
+        const policy = $("bankPolicy").value;
+        const imported = preview.commit(policy);
+        const replaced = policy === "replace" && preview.conflicts.some(name => picker.value === "local:" + name);
+        refreshPresets(replaced ? "" : picker.value);
+        setPresetStatus(`Imported ${imported} of ${preview.count} presets. Skipped ${preview.count - imported}.`);
+      } catch (err) {
+        setPresetStatus(err.message);
+      }
+    };
+    dialog.showModal();
+  } catch (err) {
+    setPresetStatus(err instanceof SyntaxError ? "Could not read the preset bank JSON." : err.message);
+  }
+};
+
+$("exportPresetBtn").addEventListener("click", () => {
+  const preset = capturePreset($("presetName").value.trim());
+  downloadJson(preset, `${(preset.name || "chaos-preset").replace(/\s+/g, "-")}.json`);
   setPresetStatus("Downloaded preset JSON.");
 });
 

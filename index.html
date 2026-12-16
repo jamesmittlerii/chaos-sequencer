@@ -33,12 +33,38 @@
             <button id="exportPresetBtn">Export JSON</button>
             <button id="importPresetBtn">Import JSON</button>
             <input type="file" id="importPresetFile" aria-labelledby="importPresetBtn" accept="application/json,.json" hidden />
+            <button class="browser-only" id="exportBankBtn">Export All</button>
+            <button class="browser-only" id="importBankBtn">Import Bank</button>
+            <input type="file" id="importBankFile" aria-labelledby="importBankBtn" accept="application/json,.json" hidden />
             <button class="browser-only" id="copyLinkBtn">Copy link</button>
           </div>
         </details>
       </div>
       <output class="preset-status" id="presetStatus"></output>
     </header>
+
+    <dialog id="bankDialog" data-preset-ui aria-labelledby="bankTitle">
+      <form method="dialog">
+        <h2 id="bankTitle">Import preset bank</h2>
+        <p id="bankSummary"></p>
+        <div id="bankDuplicates">
+          <details>
+            <summary id="bankConflictCount"></summary>
+            <ul id="bankConflictNames"></ul>
+          </details>
+          <label for="bankPolicy">For matching names</label>
+          <select id="bankPolicy">
+            <option value="skip">Skip incoming presets</option>
+            <option value="both">Keep both with numbered copies</option>
+            <option value="replace">Replace local presets</option>
+          </select>
+        </div>
+        <footer>
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="import" class="primary">Import</button>
+        </footer>
+      </form>
+    </dialog>
 
     <div class="stage">
       <section class="viz">

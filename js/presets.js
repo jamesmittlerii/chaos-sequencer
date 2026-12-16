@@ -201,11 +201,21 @@ export function writeShareHash(preset, loc = window.location) {
   history.replaceState(null, "", loc.pathname + next);
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Only the picker can safely treat unreadable storage as an empty collection.
+function readLocalPresets() {
+  const raw = localStorage.getItem(STORE_KEY);
+  const data = raw === null ? {} : JSON.parse(raw);
+  if (!isRecord(data)) throw new Error("Could not read local presets.");
+  return data;
+}
+
 export function listLocalPresets() {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    const data = raw ? JSON.parse(raw) : {};
-    return data && typeof data === "object" ? data : {};
+    return readLocalPresets();
   } catch {
     return {};
   }
@@ -214,16 +224,73 @@ export function listLocalPresets() {
 export function saveLocalPreset(name, preset) {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("Name the preset before saving.");
-  const all = listLocalPresets();
-  all[trimmed] = { ...preset, name: trimmed, savedAt: Date.now() };
-  localStorage.setItem(STORE_KEY, JSON.stringify(all));
+  const saved = { ...preset, name: trimmed, savedAt: Date.now() };
+  localStorage.setItem(STORE_KEY, JSON.stringify({ ...readLocalPresets(), [trimmed]: saved }));
   return trimmed;
 }
 
 export function deleteLocalPreset(name) {
-  const all = listLocalPresets();
+  const all = readLocalPresets();
   delete all[name];
   localStorage.setItem(STORE_KEY, JSON.stringify(all));
+}
+
+const BANK_TYPE = "lorenz-preset-bank";
+
+export function exportPresetBank() {
+  const presets = Object.values(readLocalPresets());
+  if (!presets.length) throw new Error("Save a local preset before exporting a bank.");
+  return { type: BANK_TYPE, v: 1, presets };
+}
+
+export function prepareBankImport(bank) {
+  if (bank?.type !== BANK_TYPE || bank.v !== 1 ||
+      !Array.isArray(bank.presets) || !bank.presets.length) {
+    throw new Error("Choose a preset bank created with Export All.");
+  }
+  const names = new Set();
+  for (const preset of bank.presets) {
+    const { name, params, v } = preset ?? {};
+    if (typeof name !== "string" || !name.trim() || name !== name.trim() ||
+        names.has(name) || ![1, 2].includes(v) || !isRecord(params) ||
+        !Object.keys(params).some(key => CONTROL_IDS.includes(key) || key === "sigma")) {
+      throw new Error("Bank contains an invalid preset or repeated name. Nothing imported.");
+    }
+    names.add(name);
+  }
+
+  const local = readLocalPresets();
+  const conflicts = [...names].filter(name => Object.hasOwn(local, name));
+  return {
+    count: names.size,
+    conflicts,
+    commit(policy = "skip") {
+      if (!["skip", "replace", "both"].includes(policy)) throw new Error("Unknown duplicate policy.");
+      const merged = new Map(Object.entries(local));
+      let imported = 0;
+      for (const preset of bank.presets) {
+        let name = preset.name;
+        if (merged.has(name)) {
+          if (policy === "skip") continue;
+          if (policy === "both") {
+            let n = 2;
+            do {
+              const suffix = ` (${n++})`;
+              name = preset.name.slice(0, 64 - suffix.length) + suffix;
+            } while (merged.has(name) || names.has(name));
+          }
+        }
+        merged.set(name, { ...preset, name });
+        imported++;
+      }
+      // Another tab may have saved a preset while the preview was open.
+      if (JSON.stringify(readLocalPresets()) !== JSON.stringify(local)) {
+        throw new Error("Local presets changed. Open the bank again to review.");
+      }
+      if (imported) localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(merged)));
+      return imported;
+    },
+  };
 }
 
 export async function fetchCatalogIndex() {

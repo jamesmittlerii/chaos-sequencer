@@ -510,6 +510,21 @@ input, select, .field, .controls, .viz { min-width: 0; }
 .preset-actions button { grid-column: auto; flex: 1 0 42%; }
 #presetStatus { width: 100%; margin: 0; overflow-wrap: anywhere; }
 #presetStatus:empty { display: none; }
+#bankDialog {
+  width: min(390px, 92vw);
+  padding: 22px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#bankDialog::backdrop { background: #000a; }
+#bankDialog h2 { margin: 0; font-size: 18px; }
+#bankDialog summary { color: var(--gold); cursor: pointer; }
+#bankDialog ul { max-height: 22vh; overflow: auto; overflow-wrap: anywhere; }
+#bankDialog label { display: block; margin: 16px 0 6px; }
+#bankDialog select { width: 100%; }
+#bankDialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .system { padding: 0 12px; color: var(--muted); font-size: 12px; }
 .system select { flex: 1; color: var(--text); }
 .tabs {
