@@ -75,6 +75,7 @@ struct MidiEvent {
     int eventId = 0;
     double timestamp = 0;
     double x = 0, y = 0, z = 0, chaosVelocity = 0;
+    double zNorm = 0, velocityNorm = 0;
 };
 
 /**
@@ -122,6 +123,7 @@ private:
         int eventId = 0;
         double timestamp = 0;
         double x = 0, y = 0, z = 0, chaosVelocity = 0;
+        double zNorm = 0, velocityNorm = 0;
     };
 
     struct Pending {

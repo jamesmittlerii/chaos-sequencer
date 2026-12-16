@@ -286,17 +286,17 @@
           </details>
         </section>
         <section role="tabpanel" id="page2" aria-labelledby="tab2" hidden>
-          <details class="panel browser-only" open>
+          <details class="panel synth-only" open>
             <summary>Synth mixer</summary>
             <p class="preset-status">Enable voices in Perform. These levels affect the internal synth only.</p>
-            <div class="field master browser-only">
+            <div class="field master synth-only">
               <label class="lbl" for="master">Master volume</label>
               <input type="range" id="master" min="0" max="1" step="0.01" value="0.7" />
               <output id="masterOut">0.70</output>
             </div>
             <fieldset class="channel">
               <legend><span class="voice-dot v1"></span>Bass</legend>
-              <div class="field browser-only">
+              <div class="field synth-only">
                 <label class="lbl" for="voice1Wave">Waveform</label>
                 <select id="voice1Wave">
                   <option>sine</option>
@@ -320,7 +320,7 @@
             </fieldset>
             <fieldset class="channel">
               <legend><span class="voice-dot v2"></span>Lead</legend>
-              <div class="field browser-only">
+              <div class="field synth-only">
                 <label class="lbl" for="voice2Wave">Waveform</label>
                 <select id="voice2Wave">
                   <option selected>sine</option>
@@ -344,7 +344,7 @@
             </fieldset>
             <fieldset class="channel">
               <legend><span class="voice-dot v3"></span>Percussion</legend>
-              <div class="field browser-only">
+              <div class="field synth-only">
                 <label class="lbl" for="voice3Wave">Waveform</label>
                 <select id="voice3Wave">
                   <option>sine</option>
@@ -367,7 +367,7 @@
               </div>
             </fieldset>
           </details>
-          <details class="panel browser-only">
+          <details class="panel synth-only">
             <summary>Synth</summary>
             <div class="row">
               <div class="field">
@@ -405,7 +405,7 @@
           <details class="panel" open>
             <summary>Modulation</summary>
             <div class="row">
-              <div class="field browser-only">
+              <div class="field synth-only">
                 <label class="lbl" for="modulateFilter">filter from Z</label>
                 <input type="range" id="modulateFilter" min="0" max="1" step="0.01" value="0" />
                 <output id="modulateFilterOut">0.00</output>
@@ -415,7 +415,7 @@
                 <input type="range" id="modulatePan" min="0" max="1" step="0.01" value="0" />
                 <output id="modulatePanOut">0.00</output>
               </div>
-              <div class="field browser-only">
+              <div class="field synth-only">
                 <label class="lbl" for="modulateFm">FM from velocity</label>
                 <input type="range" id="modulateFm" min="0" max="1" step="0.01" value="0" />
                 <output id="modulateFmOut">0.00</output>
@@ -426,9 +426,10 @@
         <section role="tabpanel" id="page3" aria-labelledby="tab3" hidden>
           <details class="panel" open>
             <summary>MIDI output</summary>
+            <p class="standalone-only preset-status">Choose a MIDI output in Options → Audio/MIDI Settings. Connect a synth or route MIDI to a software instrument.</p>
             <div class="row">
               <div class="field span2 checks">
-                <label class="browser-only"><input type="checkbox" id="internalAudio" checked /> internal synth</label>
+                <label class="synth-only"><input type="checkbox" id="internalAudio" checked /> internal synth</label>
                 <label class="browser-only"><input type="checkbox" id="midiEnable" /> send MIDI</label>
               </div>
               <div class="field span2 browser-only">

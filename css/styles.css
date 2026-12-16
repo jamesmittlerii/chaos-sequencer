@@ -67,8 +67,11 @@ html, body {
 button, input, select { font-family: inherit; color: inherit; }
 
 .plugin-only { display: none; }
-body.plugin-host .plugin-only { display: block; }
-body.plugin-host .browser-only { display: none; }
+body.plugin-host:not(.standalone) .plugin-only { display: block; }
+.standalone-only { display: none; }
+body.standalone .standalone-only { display: block; }
+body.plugin-host .browser-only,
+body.plugin-host:not(.standalone) .synth-only { display: none; }
 
 .app {
   display: grid;

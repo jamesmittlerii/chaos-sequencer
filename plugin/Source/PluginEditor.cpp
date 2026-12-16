@@ -62,6 +62,9 @@ juce::WebBrowserComponent::Options LorenzAudioProcessorEditor::makeOptions()
                                                                              .getChildFile ("LorenzMIDI")))
                        .withNativeIntegrationEnabled()
                        .withKeepPageLoadedWhenBrowserIsHidden()
+                       .withInitialisationData ("standalone", lorenz().isStandalone())
+                       .withEventListener ("playing", [this] (const juce::var& play)
+                                           { lorenz().setStandalonePlaying (static_cast<bool> (play)); })
                        .withInitialisationData ("presetJson", lorenz().getPresetJson())
                        .withEventListener ("preset", [this] (const juce::var& payload)
                                            { lorenz().pushPresetFromUi (payload); })
@@ -181,6 +184,14 @@ void LorenzAudioProcessorEditor::evaluate (const juce::String& script, std::func
 void LorenzAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff06080c));
+}
+
+void LorenzAudioProcessorEditor::parentHierarchyChanged()
+{
+    AudioProcessorEditor::parentHierarchyChanged();
+    if (lorenz().isStandalone())
+        if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
+            window->setName ("Lorenz and Friends");
 }
 
 void LorenzAudioProcessorEditor::resized()

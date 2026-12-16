@@ -49,6 +49,47 @@ juce::String text (const juce::var& obj, const char* key, const juce::String& fa
     return obj.getProperty (key, fallback).toString();
 }
 
+lorenz::StandaloneSynth::Settings readSynth (const juce::var& preset)
+{
+    const auto params = preset.getProperty ("params", preset);
+    lorenz::StandaloneSynth::Settings s;
+    auto read = [&] (const char* key, double& value, double low, double high)
+    {
+        const double input = number (params, key, value);
+        if (std::isfinite (input))
+            value = std::clamp (input, low, high);
+    };
+    s.enabled = flag (params, "internalAudio", true);
+    read ("master", s.master, 0, 1);
+    read ("attack", s.attack, 0.001, 0.4);
+    read ("decay", s.decay, 0.01, 0.8);
+    read ("sustain", s.sustain, 0.05, 1);
+    read ("release", s.release, 0.02, 1.2);
+    read ("cutoff", s.cutoff, 120, 8000);
+    read ("resonance", s.resonance, 0.1, 18);
+    read ("modulateFilter", s.filter, 0, 1);
+    read ("modulateFm", s.fm, 0, 1);
+    const juce::StringArray waves { "sine", "triangle", "sawtooth", "square", "noise", "snare", "kick" };
+    std::array<bool, 3> solo {};
+    bool anySolo = false;
+    for (size_t i = 0; i < s.level.size(); ++i)
+    {
+        const auto prefix = "voice" + juce::String (static_cast<int> (i) + 1);
+        const auto wave = waves.indexOf (text (params, (prefix + "Wave").toRawUTF8(), {}));
+        if (wave >= 0)
+            s.wave[i] = static_cast<lorenz::StandaloneSynth::Wave> (wave);
+        read ((prefix + "Level").toRawUTF8(), s.level[i], 0, 1);
+        if (flag (params, (prefix + "Mute").toRawUTF8(), false))
+            s.level[i] = 0;
+        solo[i] = flag (params, (prefix + "Solo").toRawUTF8(), false);
+        anySolo |= solo[i] && flag (params, (prefix + "Enable").toRawUTF8(), i == 0);
+    }
+    for (size_t i = 0; i < s.level.size(); ++i)
+        if (anySolo && ! solo[i])
+            s.level[i] = 0;
+    return s;
+}
+
 void readLobe (lorenz::LobeConfig& lobe, const juce::var& params, const char* prefix)
 {
     const auto oct = juce::String (prefix) + "Octave";
@@ -71,9 +112,11 @@ void readLobe (lorenz::LobeConfig& lobe, const juce::var& params, const char* pr
 // audio inputs. Live's VST3 effect instead requires silent stereo buses.
 LorenzAudioProcessor::LorenzAudioProcessor (WrapperType format)
     : AudioProcessor (format == wrapperType_AudioUnit ? BusesProperties()
+                      : format == wrapperType_Standalone ? BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                       : BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      standalone (format == wrapperType_Standalone)
 {
     config = lorenz::Config::websiteDefault();
     presetJson = presetFromConfig (config);
@@ -84,11 +127,14 @@ LorenzAudioProcessor::LorenzAudioProcessor (WrapperType format)
 
 LorenzAudioProcessor::~LorenzAudioProcessor() = default;
 
-void LorenzAudioProcessor::prepareToPlay (double, int) {}
+void LorenzAudioProcessor::prepareToPlay (double, int) { synth.reset(); }
 void LorenzAudioProcessor::releaseResources() {}
 
 bool LorenzAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
+    if (standalone)
+        return layouts.inputBuses.isEmpty() && (layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
+                                               || layouts.getMainOutputChannelSet() == juce::AudioChannelSet::mono());
     if (getBusCount (true) == 0)
         return layouts.inputBuses.isEmpty() && layouts.outputBuses.isEmpty();
 
@@ -267,6 +313,12 @@ lorenz::Config LorenzAudioProcessor::configFromPreset (const juce::var& preset) 
     return next;
 }
 
+void LorenzAudioProcessor::setStandalonePlaying (bool play)
+{
+    const std::lock_guard<std::mutex> lock (mutex);
+    standalonePlaying = play;
+}
+
 void LorenzAudioProcessor::pushPresetFromUi (const juce::var& payload)
 {
     if (! payload.isObject())
@@ -278,10 +330,13 @@ void LorenzAudioProcessor::pushPresetFromUi (const juce::var& payload)
 
     const auto json = juce::JSON::toString (preset);
     const auto next = configFromPreset (preset);
+    const auto sound = standalone ? readSynth (preset) : lorenz::StandaloneSynth::Settings{};
     const std::lock_guard<std::mutex> lock (mutex);
     presetJson = json;
     config = next;
-    mode = restart ? ApplyMode::restartHere : ApplyMode::live;
+    synthSettings = sound;
+    if (restart)
+        mode = ApplyMode::restartHere;
     ++revision;
 }
 
@@ -327,9 +382,11 @@ void LorenzAudioProcessor::setStateInformation (const void* data, int sizeInByte
     if (! parsed.isObject())
         return;
     const auto next = configFromPreset (parsed);
+    const auto sound = standalone ? readSynth (parsed) : lorenz::StandaloneSynth::Settings{};
     const std::lock_guard<std::mutex> lock (mutex);
     presetJson = json;
     config = next;
+    synthSettings = sound;
     mode = ApplyMode::replaceState;
     ++revision;
     ++stateEpoch;
@@ -362,10 +419,14 @@ void LorenzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         return;
 
     lorenz::Config blockConfig;
+    lorenz::StandaloneSynth::Settings sound;
     ApplyMode blockMode = ApplyMode::live;
     int blockRevision = appliedRevision;
+    bool playing = false;
     {
         const std::lock_guard<std::mutex> lock (mutex);
+        playing = standalonePlaying;
+        sound = synthSettings;
         blockConfig = config;
         blockMode = mode;
         blockRevision = revision;
@@ -374,8 +435,18 @@ void LorenzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
     double playhead = 0;
     double bpm = blockConfig.bpm;
-    bool playing = false;
-    if (auto* head = getPlayHead())
+    if (standalone)
+    {
+        if (blockMode != ApplyMode::live || (wasPlaying && ! playing) || ! sound.enabled)
+            synth.reset();
+        // JUCE's device clock runs even during pause and has no transport state.
+        if (blockMode != ApplyMode::live)
+            standaloneTime = 0;
+        playhead = standaloneTime;
+        if (playing)
+            standaloneTime += static_cast<double> (numSamples) / sampleRate;
+    }
+    else if (auto* head = getPlayHead())
     {
         if (const auto position = head->getPosition())
         {
@@ -405,11 +476,8 @@ void LorenzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             noteCount = 0;
             engine.beginSeek (blockMode == ApplyMode::restartHere ? 0.0 : std::max (0.0, playhead - origin));
             const std::lock_guard<std::mutex> lock (vizMutex);
+            viz = {};
             viz.cleared = true;
-            viz.noteCount = 0;
-            viz.eventCount = 0;
-            viz.points.clear();
-            viz.notes.clear();
         }
         appliedRevision = blockRevision;
     }
@@ -461,6 +529,9 @@ void LorenzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     std::vector<lorenz::Point> points;
     engine.renderTo (blockEnd, 8000, events, points);
 
+    const bool audible = standalone && sound.enabled && buffer.getNumChannels() > 0;
+    int rendered = 0;
+    juce::ScopedNoDenormals noDenormals;
     for (const auto& event : events)
     {
         if (event.time < sequenceStart - 0.02)
@@ -470,6 +541,12 @@ void LorenzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         const int note = std::clamp (event.midi, 0, 127);
         if (event.kind == lorenz::MidiEvent::Kind::noteOn)
         {
+            if (audible)
+            {
+                synth.render (buffer, rendered, offset, sound, sampleRate);
+                synth.start (event, sound, sampleRate);
+                rendered = offset;
+            }
             const int pan = std::clamp (static_cast<int> (std::lround ((event.pan + 1.0) * 63.5)), 0, 127);
             if (pan != lastPan[channel - 1])
             {
@@ -486,6 +563,9 @@ void LorenzAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             held[channel - 1][note] = false;
         }
     }
+
+    if (audible)
+        synth.render (buffer, rendered, numSamples, sound, sampleRate);
 
     const std::lock_guard<std::mutex> lock (vizMutex);
     viz.playing = true;

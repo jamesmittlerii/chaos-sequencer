@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "Engine/ChaosEngine.hpp"
+#include "StandaloneSynth.hpp"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -27,7 +27,7 @@ public:
     const juce::String getName() const override { return "Lorenz"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return true; }
-    bool isMidiEffect() const override { return true; }
+    bool isMidiEffect() const override { return ! standalone; }
     double getTailLengthSeconds() const override { return 0; }
 
     int getNumPrograms() override { return 1; }
@@ -38,6 +38,9 @@ public:
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
+
+    bool isStandalone() const { return standalone; }
+    void setStandalonePlaying (bool play);
 
     void pushPresetFromUi (const juce::var& payload);
     juce::String getPresetJson() const;
@@ -64,6 +67,8 @@ private:
     juce::String presetFromConfig (const lorenz::Config& config) const;
     void addAllNotesOff (juce::MidiBuffer& midi);
 
+    lorenz::StandaloneSynth synth;
+    lorenz::StandaloneSynth::Settings synthSettings;
     lorenz::ChaosEngine engine;
     lorenz::Config config;
     juce::String presetJson;
@@ -71,6 +76,9 @@ private:
     int revision = 0;
     int appliedRevision = -1;
     int stateEpoch = 0;
+    const bool standalone;
+    bool standalonePlaying = false;
+    double standaloneTime = 0;
     double origin = 0;
     bool wasPlaying = false;
     bool held[16][128] {};

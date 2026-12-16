@@ -5,6 +5,7 @@
 
 export function installPluginHost({
   backend,
+  standalone,
   visualizer,
   capture,
   adopt,
@@ -15,7 +16,8 @@ export function installPluginHost({
   num,
 }) {
   document.body.classList.add("plugin-host");
-  setReadout("waiting for host play");
+  const waiting = standalone ? "waiting for play" : "waiting for host play";
+  setReadout(waiting);
 
   let applying = false;
 
@@ -72,11 +74,11 @@ export function installPluginHost({
 
   const applyTransport = (frame) => {
     if (frame.playing === false && (!frame.notes || frame.notes.length === 0))
-      setReadout("waiting for host play");
+      setReadout(standalone && frame.sequenceTime > 0 ? "paused" : waiting);
   };
 
   const applyBpm = (frame) => {
-    if (frame.bpm == null || applying)
+    if (standalone || frame.bpm == null || applying)
       return;
     const bpm = document.getElementById("bpm");
     if (!bpm || Number(bpm.value) === Number(frame.bpm))

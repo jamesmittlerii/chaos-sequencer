@@ -4,10 +4,20 @@ AGPLv3 MIDI effect for macOS (Audio Unit and VST3) and Windows (VST3). It runs t
 
 This build uses JUCE 9.0.5, also under the AGPL. Source for a binary is the git tag of this repository plus that JUCE tag.
 
+## Standalone on macOS
+
+Open Lorenz.app from the build path below. The internal stereo synth is on by default. Use **Sound** for waveforms, levels, mute, solo, envelope, filter and modulation. The native synth follows the web controls and may sound slightly different.
+
+For external MIDI, choose a destination in **Options → Audio/MIDI Settings**. Uncheck **I/O → internal synth** for MIDI-only playback. Stop playback before changing destinations.
+
+Click **Play** or press Space to play or pause. **Stop & reset** returns to the beginning. Under **Perform → Rhythm**, raise Quantization above zero to enable Tempo and Grid. Simulation speed controls how fast the attractor moves.
+
+The local app is ad hoc signed. The release installer includes only AU and VST3.
+
 ## Build
 
 ```bash
-cmake -S plugin -B plugin/build
+cmake -S plugin -B plugin/build -DCMAKE_BUILD_TYPE=Release
 cmake --build plugin/build --config Release
 ctest --test-dir plugin/build -C Release --output-on-failure
 ```
@@ -18,7 +28,7 @@ Products:
 - `plugin/build/LorenzMIDI_artefacts/Release/VST3/Lorenz.vst3`
 - `plugin/build/LorenzMIDI_artefacts/Release/Standalone/Lorenz.app`
 
-`lorenz_engine_test` checks the C++ renderer against `tests/lorenz-fixture.csv`, which the JavaScript renderer produced. `lorenz_host_test` plays the processor with the editor closed and checks transport, preset state, and factory presets. `lorenz_host_test --ui` loads the page and checks that the synth is hidden.
+`lorenz_engine_test` checks the C++ renderer against `tests/lorenz-fixture.csv`, which the JavaScript renderer produced. `lorenz_host_test` plays the processor with the editor closed and checks transport, preset state, and factory presets. `lorenz_host_test --ui` loads the page and checks that the synth is hidden. Use `--standalone-ui` to verify the standalone mixer, title and transport.
 
 Look for **Lorenz** under **Rheosoft** in the plug-in browser. In Logic Pro, insert it in the MIDI FX slot above a software instrument. Play starts when the DAW transport starts. Reset and Perturb start the sequence at the current playhead. The saved plugin state is the same preset JSON the website uses.
 

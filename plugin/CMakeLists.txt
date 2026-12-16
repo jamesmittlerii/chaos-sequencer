@@ -36,6 +36,7 @@ juce_add_plugin(LorenzMIDI
 target_sources(LorenzMIDI PRIVATE
     Source/Engine/ChaosEngine.cpp
     Source/PluginProcessor.cpp
+    Source/StandaloneSynth.cpp
     Source/PluginEditor.cpp)
 
 target_compile_definitions(LorenzMIDI PUBLIC
@@ -68,6 +69,17 @@ foreach(fmt AU VST3 Standalone)
     endif()
 endforeach()
 
+if(APPLE AND TARGET LorenzMIDI_Standalone)
+    # Relink when bundled web assets change, then seal the complete local app.
+    file(GLOB_RECURSE standalone_assets CONFIGURE_DEPENDS
+        "${LORENZ_REPO}/css/*" "${LORENZ_REPO}/js/*" "${LORENZ_REPO}/presets/*")
+    set_property(TARGET LorenzMIDI_Standalone APPEND PROPERTY LINK_DEPENDS
+        "${LORENZ_REPO}/index.html" ${standalone_assets})
+    add_custom_command(TARGET LorenzMIDI_Standalone POST_BUILD
+        COMMAND /usr/bin/codesign --force --sign - "$<TARGET_BUNDLE_DIR:LorenzMIDI_Standalone>"
+        VERBATIM)
+endif()
+
 add_executable(lorenz_engine_test
     tests/engine_test.cpp
     Source/Engine/ChaosEngine.cpp)
@@ -79,6 +91,7 @@ target_sources(lorenz_host_test PRIVATE
     tests/host_test.cpp
     Source/Engine/ChaosEngine.cpp
     Source/PluginProcessor.cpp
+    Source/StandaloneSynth.cpp
     Source/PluginEditor.cpp)
 target_include_directories(lorenz_host_test PRIVATE Source)
 target_compile_definitions(lorenz_host_test PRIVATE

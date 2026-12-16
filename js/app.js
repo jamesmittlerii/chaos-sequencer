@@ -29,6 +29,7 @@ const $ = (id) => document.getElementById(id);
 
 const hostMode = typeof location !== "undefined"
   && (location.protocol === "juce:" || location.hostname === "juce.backend");
+const standalone = hostMode && window.__JUCE__?.initialisationData?.standalone?.[0] === true;
 let publishPreset = () => {};
 
 if (["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) {
@@ -371,7 +372,7 @@ function updateControls() {
   $("zThreshold").closest(".field").hidden = !$("voice3Enable").checked;
   $("quantize").checked = num("timingInfluence") > 0;
   $("grid").disabled = !$("quantize").checked;
-  $("bpm").disabled = hostMode || !$("quantize").checked;
+  $("bpm").disabled = (hostMode && !standalone) || !$("quantize").checked;
   $("debugPanel").classList.toggle("hidden", !$("diagnostics").checked);
 }
 
@@ -498,6 +499,12 @@ function pause() {
   audio.ctx?.suspend();
 }
 
+function setStandalonePlaying(active) {
+  playing = active;
+  window.__JUCE__.backend.emitEvent("playing", active);
+  $("playBtn").textContent = active ? "Pause" : "Resume";
+}
+
 function reset() {
   if (hostMode) {
     visualizer.reset();
@@ -505,7 +512,7 @@ function reset() {
     $("debugBody").innerHTML = "";
     $("hudNotes").textContent = "0";
     $("hudEvents").textContent = "0";
-    $("noteReadout").textContent = "waiting for host play";
+    $("noteReadout").textContent = standalone ? "waiting for play" : "waiting for host play";
     publishPreset(true);
     return;
   }
@@ -705,11 +712,12 @@ async function loadFromLocation({ replaceNamedHash = true } = {}) {
 }
 
 function togglePlay() {
+  if (standalone) return setStandalonePlaying(!playing);
   if (playing && !paused) pause();
   else play().catch(err => { $("noteReadout").textContent = err.message; });
 }
 $("playBtn").addEventListener("click", togglePlay);
-if (hostMode) $("resetBtn").textContent = "Reset";
+if (hostMode && !standalone) $("resetBtn").textContent = "Reset";
 
 const tabs = [...document.querySelectorAll('[role="tab"]')];
 function selectTab(active) {
@@ -731,7 +739,13 @@ tabs.forEach((tab, i) => {
     target.focus();
   });
 });
-$("resetBtn").addEventListener("click", reset);
+$("resetBtn").addEventListener("click", () => {
+  if (standalone) {
+    setStandalonePlaying(false);
+    $("playBtn").textContent = "Play";
+  }
+  reset();
+});
 $("copyLinkBtn").addEventListener("click", copyShareLink);
 $("midiConnectBtn").addEventListener("click", connectMidi);
 $("midiOutput").addEventListener("change", () => {
@@ -918,7 +932,7 @@ window.addEventListener("hashchange", () => {
 });
 
 window.addEventListener("keydown", (e) => {
-  if (hostMode) return;
+  if ((hostMode && !standalone) || e.repeat) return;
   if (e.target.matches("input, select, textarea, button, summary")) return;
   if (e.code === "Space") {
     e.preventDefault();
@@ -968,9 +982,14 @@ function frame() {
 
 refreshPresets();
 if (hostMode && window.__JUCE__?.backend) {
+  if (standalone) {
+    document.body.classList.add("standalone");
+    $("playBtn").classList.remove("browser-only");
+  }
   document.body.classList.add("plugin-host");
   applyAll();
   const host = installPluginHost({
+    standalone,
     backend: window.__JUCE__.backend,
     visualizer,
     capture: () => capturePreset($("presetName").value.trim()),

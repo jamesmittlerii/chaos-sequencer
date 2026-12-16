@@ -31,6 +31,8 @@ struct Harness {
     Head head;
     double sampleRate = 44100;
     int block = 256;
+    juce::AudioBuffer<float> audio { 2, block };
+    float peak = 0;
     double time = 0;
 
     explicit Harness (juce::AudioProcessor::WrapperType format = juce::AudioProcessor::wrapperType_VST3)
@@ -48,9 +50,11 @@ struct Harness {
     {
         head.info.setIsPlaying (playing);
         head.info.setTimeInSeconds (time);
-        juce::AudioBuffer<float> audio (0, block);
+        audio.setSize (processor.getTotalNumOutputChannels(), block);
         juce::MidiBuffer midi;
         processor.processBlock (audio, midi);
+        if (audio.getNumChannels() > 0)
+            peak = std::max (peak, audio.getMagnitude (0, block));
         if (playing)
             time += static_cast<double> (block) / sampleRate;
         return midi;
@@ -131,14 +135,17 @@ std::vector<Note> play (Harness& harness, double until)
 
 } // namespace
 
-static int runUi()
+static int runUi (bool standalone)
 {
     juce::ScopedJuceInitialiser_GUI gui;
-    LorenzAudioProcessor processor;
+    Harness harness (standalone ? juce::AudioProcessor::wrapperType_Standalone : juce::AudioProcessor::wrapperType_VST3);
+    auto& processor = harness.processor;
     juce::DocumentWindow window ("Lorenz", juce::Colours::black, juce::DocumentWindow::allButtons);
     auto* editor = processor.createEditor();
     window.setUsingNativeTitleBar (true);
     window.setContentOwned (editor, true);
+    if (window.getName() != (standalone ? "Lorenz and Friends" : "Lorenz"))
+        return fail ("unexpected window title");
     window.centreWithSize (1100, 760);
     window.setVisible (true);
 
@@ -152,11 +159,19 @@ static int runUi()
         {
             asked = true;
             static_cast<LorenzAudioProcessorEditor*> (editor)->evaluate (
-                R"(JSON.stringify({
+                R"(if (document.body.classList.contains('standalone')) {
+                    document.getElementById('playBtn').click();
+                    for (const [id, value] of [['timingInfluence', 1], ['bpm', 123]]) {
+                        const control = document.getElementById(id);
+                        control.value = value;
+                        control.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                }
+                JSON.stringify({
                     host: document.body.classList.contains('plugin-host'),
                     presets: document.getElementById('presetSelect').options.length,
                     canvas: !!document.getElementById('attractor'),
-                    synth: getComputedStyle(document.querySelector('details.panel.browser-only')).display,
+                    synth: getComputedStyle(document.querySelector('details.panel.synth-only')).display,
                     play: getComputedStyle(document.getElementById('playBtn')).display,
                     banner: getComputedStyle(document.querySelector('.plugin-only')).display
                 }))",
@@ -167,19 +182,82 @@ static int runUi()
     }
 
     std::cout << report << "\n";
+    if (report.contains ("\"synth\":\"none\"") == standalone)
+        return fail ("unexpected synth panel visibility");
+    if (standalone)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+        harness.step (false);
+        const auto frame = processor.takeViz();
+        if (! frame.playing || std::abs (frame.bpm - 123) > 1e-6 || report.contains ("\"play\":\"none\""))
+            return fail ("standalone UI did not start playback at 123 BPM");
+    }
     return report.contains ("\"host\":true") && report.contains ("\"canvas\":true") ? 0 : 1;
 }
 
 int main (int argc, char** argv)
 {
     if (argc > 1 && std::string (argv[1]) == "--ui")
-        return runUi();
+        return runUi (false);
+    if (argc > 1 && std::string (argv[1]) == "--standalone-ui")
+        return runUi (true);
 
     const juce::ScopeGuard cleanup { [] { juce::MessageManager::deleteInstance(); } };
     if (! juce::MessageManager::getInstance()->isThisTheMessageThread())
         return fail ("message thread was not running");
 
     const auto fixture = loadFixture();
+    Harness app (juce::AudioProcessor::wrapperType_Standalone);
+    app.processor.setPlayHead (nullptr);
+    if (! app.step (false).isEmpty() || app.processor.takeViz().playing)
+        return fail ("standalone must start idle");
+    app.processor.setStandalonePlaying (true);
+    if (play (app, 16.0).size() != fixture.size())
+        return fail ("standalone MIDI did not match fixture");
+    if (app.processor.isMidiEffect() || app.audio.getNumChannels() != 2 || app.peak < 0.001f || app.peak > 1.0f)
+        return fail ("expected stereo audio from standalone synth");
+    const double position = app.processor.takeViz().sequenceTime;
+    app.processor.setStandalonePlaying (false);
+    app.peak = 0;
+    if (! hasController (app.step (false), 123) || ! app.step (false).isEmpty() || app.peak > 0
+        || std::abs (app.processor.takeViz().sequenceTime - position) > 1e-6)
+        return fail ("pause must silence MIDI and freeze time");
+    app.processor.setStandalonePlaying (true);
+    app.step (false);
+    if (app.processor.takeViz().sequenceTime <= position)
+        return fail ("resume must continue from the paused position");
+    app.processor.setStandalonePlaying (false);
+    const auto appReset = juce::JSON::parse (R"({"restart":true,"preset":{"params":{"bpm":123}}})");
+    app.processor.pushPresetFromUi (appReset);
+    app.step (false);
+    const auto appStopped = app.processor.takeViz();
+    if (appStopped.playing || appStopped.sequenceTime > 1e-6 || appStopped.noteCount != 0 || std::abs (appStopped.bpm - 123) > 1e-6)
+        return fail ("standalone reset or tempo failed");
+
+    for (const auto* wave : { "sine", "triangle", "sawtooth", "square", "noise", "snare", "kick" })
+    {
+        Harness sound (juce::AudioProcessor::wrapperType_Standalone);
+        auto preset = juce::JSON::parse (sound.processor.getPresetJson());
+        auto* params = preset["params"].getDynamicObject();
+        params->setProperty ("voice1Wave", wave);
+        params->setProperty ("modulateFilter", 0.8);
+        params->setProperty ("modulateFm", 0.25);
+        auto update = [&] {
+            const auto json = juce::JSON::toString (preset);
+            sound.processor.setStateInformation (json.toRawUTF8(), static_cast<int> (json.getNumBytesAsUTF8()));
+            sound.peak = 0;
+            sound.time = 0;
+            return play (sound, 2.0);
+        };
+        sound.processor.setStandalonePlaying (true);
+        const auto on = update();
+        if (on.empty() || ! std::isfinite (sound.peak) || sound.peak < 0.001f || sound.peak > 1)
+            return fail (std::string ("invalid audio for ") + wave);
+        params->setProperty ("internalAudio", false);
+        if (update().size() != on.size() || sound.peak > 0)
+            return fail ("disabling synth must silence audio and preserve MIDI");
+    }
+
     Harness harness;
     if (harness.processor.getTotalNumInputChannels() != 2 || harness.processor.getTotalNumOutputChannels() != 2)
         return fail ("expected silent stereo buses so Ableton can open the VST3");
@@ -198,6 +276,8 @@ int main (int argc, char** argv)
 
     // The editor is never created. Playback has to come from processBlock.
     auto notes = play (harness, 16.0);
+    if (harness.peak > 0)
+        return fail ("VST3 must stay silent");
     if (notes.size() != fixture.size())
         return fail ("editor-closed note count " + std::to_string (notes.size())
                      + " != " + std::to_string (fixture.size()));

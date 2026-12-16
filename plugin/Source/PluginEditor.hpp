@@ -15,6 +15,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void parentHierarchyChanged() override;
     void timerCallback() override;
     void evaluate (const juce::String& script, std::function<void (juce::String)> callback);
 

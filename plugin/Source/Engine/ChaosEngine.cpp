@@ -483,6 +483,8 @@ ChaosEngine::Note ChaosEngine::mapNote (int voiceIndex, const ChaosEvent& event)
     note.y = event.y;
     note.z = event.z;
     note.chaosVelocity = event.velocity;
+    note.zNorm = zNorm;
+    note.velocityNorm = velNorm;
     return note;
 }
 
@@ -583,53 +585,8 @@ bool ChaosEngine::renderTo (double endAudio, int maxSteps, std::vector<MidiEvent
         return true;
     }
 
-    if (! advance (endAudio, true, stepsLeft, points))
-    {
-        const double reached = simulationToAudio (state_.t);
-        for (auto it = pending_.begin(); it != pending_.end();)
-        {
-            if (it->time < windowStart)
-            {
-                it = pending_.erase (it);
-                continue;
-            }
-            if (it->time < reached)
-            {
-                MidiEvent event;
-                event.kind = it->kind;
-                event.time = it->time;
-                event.channel = 1;
-                for (const auto& voice : voices_)
-                    if (voice.id == it->note.voiceId)
-                        event.channel = voice.channel;
-                event.midi = it->note.midi;
-                event.velocity = std::clamp (static_cast<int> (std::lround (it->note.velocity * 127.0)), 1, 127);
-                event.duration = it->note.duration;
-                event.pan = it->note.pan;
-                event.voiceId = it->note.voiceId;
-                event.voiceName = it->note.voiceName;
-                event.noteName = it->note.noteName;
-                event.lobe = it->note.lobe;
-                event.direction = it->note.direction;
-                event.eventId = it->note.eventId;
-                event.timestamp = it->note.timestamp;
-                event.x = it->note.x;
-                event.y = it->note.y;
-                event.z = it->note.z;
-                event.chaosVelocity = it->note.chaosVelocity;
-                midi.push_back (event);
-                it = pending_.erase (it);
-            }
-            else
-            {
-                ++it;
-            }
-        }
-        cursor_ = reached;
-        std::sort (midi.begin(), midi.end(), midiEventBefore);
-        return false;
-    }
-
+    const bool complete = advance (endAudio, true, stepsLeft, points);
+    const double reached = complete ? endAudio : simulationToAudio (state_.t);
     for (auto it = pending_.begin(); it != pending_.end();)
     {
         if (it->time < windowStart)
@@ -637,7 +594,7 @@ bool ChaosEngine::renderTo (double endAudio, int maxSteps, std::vector<MidiEvent
             it = pending_.erase (it);
             continue;
         }
-        if (it->time < endAudio)
+        if (it->time < reached)
         {
             MidiEvent event;
             event.kind = it->kind;
@@ -661,6 +618,8 @@ bool ChaosEngine::renderTo (double endAudio, int maxSteps, std::vector<MidiEvent
             event.y = it->note.y;
             event.z = it->note.z;
             event.chaosVelocity = it->note.chaosVelocity;
+            event.zNorm = it->note.zNorm;
+            event.velocityNorm = it->note.velocityNorm;
             midi.push_back (event);
             it = pending_.erase (it);
         }
@@ -669,9 +628,9 @@ bool ChaosEngine::renderTo (double endAudio, int maxSteps, std::vector<MidiEvent
             ++it;
         }
     }
-    cursor_ = endAudio;
+    cursor_ = reached;
     std::sort (midi.begin(), midi.end(), midiEventBefore);
-    return true;
+    return complete;
 }
 
 } // namespace lorenz
