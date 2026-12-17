@@ -173,7 +173,8 @@ static int runUi (bool standalone)
                     canvas: !!document.getElementById('attractor'),
                     synth: getComputedStyle(document.querySelector('details.panel.synth-only')).display,
                     play: getComputedStyle(document.getElementById('playBtn')).display,
-                    banner: getComputedStyle(document.querySelector('.plugin-only')).display
+                    banner: getComputedStyle(document.querySelector('.plugin-only')).display,
+                    version: document.getElementById('appVersion').textContent
                 }))",
                 [&report] (juce::String value) { report = value; });
         }
@@ -192,6 +193,8 @@ static int runUi (bool standalone)
         if (! frame.playing || std::abs (frame.bpm - 123) > 1e-6 || report.contains ("\"play\":\"none\""))
             return fail ("standalone UI did not start playback at 123 BPM");
     }
+    if (! report.contains ("\"version\":\"(" LORENZ_VERSION ")\""))
+        return fail ("version label missing");
     return report.contains ("\"host\":true") && report.contains ("\"canvas\":true") ? 0 : 1;
 }
 

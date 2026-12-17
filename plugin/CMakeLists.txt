@@ -45,7 +45,8 @@ target_compile_definitions(LorenzMIDI PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     LORENZ_WEB_ROOT="${CMAKE_SOURCE_DIR}/.."
-    LORENZ_JUCE_TAG="9.0.5")
+    LORENZ_JUCE_TAG="9.0.5"
+    LORENZ_VERSION="${LORENZ_VERSION}")
 
 target_link_libraries(LorenzMIDI
     PRIVATE
@@ -99,7 +100,8 @@ target_compile_definitions(lorenz_host_test PRIVATE
     JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     JUCE_MODAL_LOOPS_PERMITTED=1
     LORENZ_WEB_ROOT="${CMAKE_SOURCE_DIR}/.."
-    LORENZ_FIXTURE="${CMAKE_SOURCE_DIR}/tests/lorenz-fixture.csv")
+    LORENZ_FIXTURE="${CMAKE_SOURCE_DIR}/tests/lorenz-fixture.csv"
+    LORENZ_VERSION="${LORENZ_VERSION}")
 target_link_libraries(lorenz_host_test PRIVATE
     juce::juce_audio_utils
     juce::juce_gui_extra
