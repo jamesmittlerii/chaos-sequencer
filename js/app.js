@@ -28,6 +28,9 @@ const $ = (id) => document.getElementById(id);
 const hostMode = typeof location !== "undefined"
   && (location.protocol === "juce:" || location.hostname === "juce.backend");
 const standalone = hostMode && window.__JUCE__?.initialisationData?.standalone?.[0] === true;
+const appVersion = window.__JUCE__?.initialisationData?.version?.[0];
+if (typeof appVersion === "string" && appVersion.length > 0)
+  $("appVersion").textContent = `(${appVersion})`;
 let publishPreset = () => {};
 
 if (["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) {
