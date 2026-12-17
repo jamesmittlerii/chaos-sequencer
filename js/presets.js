@@ -4,9 +4,6 @@
  * Shareable URLs encode the full control snapshot in the hash:
  *   https://jamesmittlerii.github.io/chaos-sequencer/#p=<payload>
  *
- * Named catalog presets live in /presets and load as:
- *   .../chaos-sequencer/#preset=trio
- *
  * Browser-local names are stored in localStorage and are not shareable.
  */
 
@@ -177,7 +174,12 @@ export function parseLocation(loc = window.location) {
       return { type: "error", error: "Could not read the preset in this link." };
     }
   }
-  if (preset) return { type: "named", name: preset };
+  if (preset) {
+    return {
+      type: "error",
+      error: "Library presets are no longer available. Use a share link or a local save.",
+    };
+  }
   return { type: "none" };
 }
 
@@ -185,13 +187,6 @@ export function shareUrl(preset, loc = window.location) {
   const url = new URL(loc.href);
   url.search = "";
   url.hash = "p=" + encodeState(preset);
-  return url.toString();
-}
-
-export function catalogUrl(name, loc = window.location) {
-  const url = new URL(loc.href);
-  url.search = "";
-  url.hash = "preset=" + encodeURIComponent(name);
   return url.toString();
 }
 
@@ -295,21 +290,4 @@ export function prepareBankImport(bank) {
       return imported;
     },
   };
-}
-
-export async function fetchCatalogIndex() {
-  const url = new URL("presets/index.json", window.location.href);
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const data = await res.json();
-  return Array.isArray(data) ? data : [];
-}
-
-export async function fetchCatalogPreset(name) {
-  const safe = name.replace(/[^a-z0-9_-]/gi, "");
-  if (!safe) throw new Error("Unknown preset.");
-  const url = new URL(`presets/${safe}.json`, window.location.href);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Preset “${name}” was not found.`);
-  return res.json();
 }

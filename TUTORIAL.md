@@ -162,15 +162,13 @@ All voices read the **same** Lorenz integration. They differ in *which geometric
 | 2 | Y maxima and minima | Faster inner melody | No |
 | 3 | Z threshold crossings | Percussive hits | No |
 
-Under **Perform → Voices**, expand the range beneath each voice to edit its minimum and maximum octave (0–8) and duration (30–4000 ms). The Default preset uses a sine lead in octaves 3–4. For a higher melody, try 4–5. Set both duration values to 250 for a fixed quarter-second base note.
+Under **Perform → Voices**, expand the range beneath each voice to edit its minimum and maximum octave (0–8) and duration (30–4000 ms). The lead defaults to a sine in octaves 3–4. For a higher melody, try 4–5. Set both duration values to 250 for a fixed quarter-second base note.
 
 The attractor selects a register and duration within those ranges. **Perform → Lobes** then shifts the register and scales the duration. For an exact 250 ms across both lobes, set both duration multipliers to 1. The synth release can still extend the audible tail.
 
 Turn on **Lead** while voice 1 is playing. Y extrema happen twice per orbit around a wing, so this line is denser. It is the motion *inside* a lobe, not the jump *between* lobes.
 
 Turn on **Percussion**. It fires when `z` crosses the **Percussion threshold (Z)** (default 25). The default snare combines a short, falling sine tone with band-pass filtered noise. Longer percussion notes extend the noise tail.
-
-Load the library preset **Three voices** if you want this mix already balanced: [trio](https://jamesmittlerii.github.io/chaos-sequencer/#preset=trio).
 
 In **Sound → Synth mixer**, each voice has a waveform, level, mute and solo. Enable a voice in **Perform** before soloing it. Mute takes priority over solo. These controls affect the internal synth only. Voice 1 and 2 are monophonic (a new note ducks the previous). Voice 3 is allowed to overlap, which suits percussion.
 
@@ -233,8 +231,6 @@ Each recipe assumes you start from **Stop & reset** (or a fresh page load), then
 2. Choose grid **1/8** and tempo **96 BPM**.
 3. Keep only voice 1 at first, then add voice 2.
 
-Or open [Quantized grid](https://jamesmittlerii.github.io/chaos-sequencer/#preset=quantized).
-
 ### D. Prove determinism
 
 1. Play 15 seconds. Note the first few pitches in the diagnostic table.
@@ -250,7 +246,7 @@ Or open [Quantized grid](https://jamesmittlerii.github.io/chaos-sequencer/#prese
 
 ## 11. Presets and links
 
-There are three layers. Only the URL is guaranteed to work for someone else.
+There are two layers. Only the URL is guaranteed to work for someone else.
 
 ### Copy link / address bar (`#p=…`)
 
@@ -262,23 +258,11 @@ Example shape:
 
 Anyone with that link gets the same setup. GitHub Pages never sees the hash (it stays in the browser), so the payload can be long.
 
-### Library presets (`#preset=name`)
-
-Short names that load JSON from this repo:
-
-| Link | What it is |
-|---|---|
-| [#preset=default](https://jamesmittlerii.github.io/chaos-sequencer/#preset=default) | Factory bass line |
-| [#preset=trio](https://jamesmittlerii.github.io/chaos-sequencer/#preset=trio) | All three voices, mode contrast between lobes |
-| [#preset=quantized](https://jamesmittlerii.github.io/chaos-sequencer/#preset=quantized) | 1/8 grid blend, two pitched voices |
-
-To add one: save `presets/my-pad.json`, list `{ "id": "my-pad", "name": "My pad" }` in `presets/index.json`, push to `main`. After Pages rebuilds, `/#preset=my-pad` works.
-
 ### Saved on this browser
 
-Choose **Save…**, enter a name and select **Save locally**. Pick it from **My presets** to reload it. Use the arrows to step through factory and local presets. The **•••** menu contains **Delete local**, **Copy link**, and JSON import and export. Local presets use `localStorage`. They do not upload anywhere. Clearing site data deletes them. To move a local preset to another machine, **Copy link** or **Export JSON**.
+Choose **Save…**, enter a name and select **Save locally**. Pick it from **My presets** to reload it. Use the arrows to step through local presets. The **•••** menu contains **Delete local**, **Copy link**, and JSON import and export. Local presets use `localStorage`. They do not upload anywhere. Clearing site data deletes them. To move a local preset to another machine, **Copy link** or **Export JSON**.
 
-To transfer **My presets** together, choose **••• → Export All**. Send `lorenz-presets.json` to the other device, then choose **••• → Import Bank** and review the matching names. Skip keeps existing saves, Keep both numbers incoming copies, and Replace overwrites only matching names. Import leaves the current sound unchanged. Factory presets and unsaved edits are excluded.
+To transfer **My presets** together, choose **••• → Export All**. Send `lorenz-presets.json` to the other device, then choose **••• → Import Bank** and review the matching names. Skip keeps existing saves, Keep both numbers incoming copies, and Replace overwrites only matching names. Import leaves the current sound unchanged. Unsaved edits are excluded.
 
 **Import JSON** loads a file you (or someone) exported. The object looks like `{ "v": 1, "name": "…", "params": { … } }`.
 
@@ -317,7 +301,7 @@ Stages are intentionally separate. Musical code does not live in the integrator;
 | `js/synth-voice.js` | Oscillator, ADSR, filter, pan |
 | `js/audio-engine.js` | `AudioContext`, master, voice instances |
 | `js/engine.js` | The only place those stages are composed |
-| `js/presets.js` | Snapshot, hash codec, localStorage, catalog fetch |
+| `js/presets.js` | Snapshot, hash codec, localStorage |
 | `js/visualizer.js` | Trail, event marks, piano-roll timeline |
 | `js/app.js` | UI wiring |
 

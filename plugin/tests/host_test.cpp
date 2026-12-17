@@ -373,19 +373,14 @@ int main (int argc, char** argv)
     if (std::abs (static_cast<double> (restored.getProperty ("params", {}).getProperty ("speed", 0)) - 4.2) > 1.0e-6)
         return fail ("state chunk dropped the speed");
 
-    std::ifstream presetFile (std::string (LORENZ_PRESETS) + "/default.json");
-    std::stringstream presetText;
-    presetText << presetFile.rdbuf();
-    const auto presetString = presetText.str();
-    if (presetString.find ("\"name\"") == std::string::npos)
-        return fail ("factory preset missing");
-    Harness factory;
-    factory.processor.setStateInformation (presetString.data(), static_cast<int> (presetString.size()));
-    const auto factoryNotes = play (factory, 8.0);
-    if (factoryNotes.empty())
-        return fail ("factory preset produced no notes");
-    if (! factory.processor.getPresetJson().contains ("Default"))
-        return fail ("factory preset was not stored");
+    const char* named = R"({"v":2,"name":"Default","params":{"speed":2.6,"voice1Enable":true}})";
+    Harness storedPreset;
+    storedPreset.processor.setStateInformation (named, static_cast<int> (std::strlen (named)));
+    const auto storedNotes = play (storedPreset, 8.0);
+    if (storedNotes.empty())
+        return fail ("named preset produced no notes");
+    if (! storedPreset.processor.getPresetJson().contains ("Default"))
+        return fail ("named preset was not stored");
 
     Harness live;
     play (live, 1.0);

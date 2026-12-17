@@ -15,8 +15,6 @@ import {
   deleteLocalPreset,
   exportPresetBank,
   prepareBankImport,
-  fetchCatalogIndex,
-  fetchCatalogPreset,
   listLocalPresets,
   normalizePreset,
   parseLocation,
@@ -259,7 +257,6 @@ let paused = false;
 let idle = true;
 let hydrating = false;
 let urlSyncTimer = 0;
-let catalog = [];
 
 function voicesFromUI() {
   return [
@@ -579,20 +576,15 @@ async function connectMidi() {
 
 const picker = $("presetSelect");
 const menu = $("presetMenu");
-let requestId = 0;
 
 function refreshPresets(selected = picker.value) {
   const names = Object.keys(listLocalPresets()).sort((a, b) => a.localeCompare(b));
   picker.replaceChildren(new Option("Custom", ""));
   picker.options[0].disabled = true;
-  for (const [label, entries] of [
-    ["Factory presets", catalog.map(item => ["factory:" + item.id, item.name || item.id])],
-    ["My presets", names.map(name => ["local:" + name, name])],
-  ]) {
-    if (!entries.length) continue;
+  if (names.length) {
     const group = document.createElement("optgroup");
-    group.label = label;
-    for (const [id, name] of entries) group.append(new Option(name, id));
+    group.label = "My presets";
+    for (const name of names) group.append(new Option(name, "local:" + name));
     picker.append(group);
   }
   picker.value = selected;
@@ -679,8 +671,7 @@ function adoptPreset(preset, { writeUrl = true, status, echo = true } = {}) {
   if (status) setPresetStatus(status);
 }
 
-async function loadFromLocation({ replaceNamedHash = true } = {}) {
-  const request = ++requestId;
+function loadFromLocation() {
   const parsed = parseLocation();
   if (parsed.type === "error") {
     setPresetStatus(parsed.error);
@@ -694,20 +685,6 @@ async function loadFromLocation({ replaceNamedHash = true } = {}) {
         ? `Loaded “${parsed.preset.name}” from this link.`
         : "Loaded setup from this link.",
     });
-    return;
-  }
-  if (parsed.type === "named") {
-    try {
-      const preset = await fetchCatalogPreset(parsed.name);
-      if (request !== requestId) return;
-      refreshPresets("factory:" + parsed.name);
-      adoptPreset(preset, {
-        writeUrl: !replaceNamedHash,
-        status: `Loaded library preset “${preset.name || parsed.name}”. Short link: #preset=${parsed.name}`,
-      });
-    } catch (err) {
-      setPresetStatus(err.message || "Could not load that preset.");
-    }
   }
 }
 
@@ -823,22 +800,18 @@ $("deletePresetBtn").onclick = () => {
   setPresetStatus(`Deleted “${name}”.`);
 };
 
-picker.addEventListener("change", async () => {
-  const request = ++requestId;
-  const local = picker.value.startsWith("local:");
-  const id = picker.value.slice(local ? 6 : 8);
-  $("deletePresetBtn").disabled = !local;
-  try {
-    const preset = local ? listLocalPresets()[id] : await fetchCatalogPreset(id);
-    if (request !== requestId) return;
-    if (!preset) throw new Error("Preset unavailable.");
-    adoptPreset(preset, { writeUrl: local });
-    setPresetStatus("");
-    if (!local && !hostMode) history.replaceState(null, "", location.pathname + "#preset=" + encodeURIComponent(id));
-  } catch (err) {
+picker.addEventListener("change", () => {
+  if (!picker.value.startsWith("local:")) return;
+  const name = picker.value.slice(6);
+  $("deletePresetBtn").disabled = false;
+  const preset = listLocalPresets()[name];
+  if (!preset) {
     refreshPresets("");
-    setPresetStatus(err.message);
+    setPresetStatus("Preset unavailable.");
+    return;
   }
+  adoptPreset(preset, { writeUrl: true });
+  setPresetStatus("");
 });
 
 function downloadJson(data, filename) {
@@ -926,9 +899,11 @@ $("importPresetFile").addEventListener("change", async () => {
 });
 
 window.addEventListener("hashchange", () => {
-  loadFromLocation({ replaceNamedHash: true }).catch((err) => {
+  try {
+    loadFromLocation();
+  } catch (err) {
     setPresetStatus(err.message || "Could not load that preset.");
-  });
+  }
 });
 
 window.addEventListener("keydown", (e) => {
@@ -1010,16 +985,4 @@ if (hostMode && window.__JUCE__?.backend) {
   resetSim(true);
   requestAnimationFrame(frame);
 }
-const catalogLoad = fetchCatalogIndex();
-const locationLoad = loadFromLocation();
-
-try {
-  const items = await catalogLoad;
-  catalog = items;
-  const parsed = parseLocation();
-  refreshPresets(parsed.type === "named" ? "factory:" + parsed.name : picker.value);
-} catch {
-  // The app remains usable without the optional preset catalog.
-}
-
-await locationLoad;
+loadFromLocation();
