@@ -71,7 +71,7 @@ jobs:
               echo "Expected a release tag like v1.2.3, got $GITHUB_REF_NAME" >&2
               exit 1
             fi
-            ref="1.0.0"
+            ref="0.9.1"
           fi
           echo "value=$ref" >> "$GITHUB_OUTPUT"
 
@@ -197,7 +197,7 @@ jobs:
               echo "Expected a release tag like v1.2.3, got $GITHUB_REF_NAME" >&2
               exit 1
             fi
-            ref="1.0.0"
+            ref="0.9.1"
           fi
           echo "value=$ref" >> "$GITHUB_OUTPUT"
 

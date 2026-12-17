@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-set(LORENZ_VERSION "1.0.0" CACHE STRING "Version stamped into the bundles and installers")
+set(LORENZ_VERSION "0.9.1" CACHE STRING "Version stamped into the bundles and installers")
 project(LorenzMIDI VERSION ${LORENZ_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
