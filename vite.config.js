@@ -1,4 +1,4 @@
-import { cpSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -6,9 +6,8 @@ export default defineConfig({
   base: "./",
   plugins: [
     {
-      name: "copy-static-presets",
+      name: "write-nojekyll",
       closeBundle() {
-        cpSync("presets", "dist/presets", { recursive: true });
         writeFileSync("dist/.nojekyll", "");
       },
     },

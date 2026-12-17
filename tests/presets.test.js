@@ -1,19 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import defaultPreset from "../presets/default.json" with { type: "json" };
-import trioPreset from "../presets/trio.json" with { type: "json" };
+import defaultPreset from "./fixtures/default.json" with { type: "json" };
+import trioPreset from "./fixtures/trio.json" with { type: "json" };
 import {
   applyPresetToDom,
   capturePreset,
   presetInitial,
-  catalogUrl,
   decodeState,
   deleteLocalPreset,
   encodeState,
   exportPresetBank,
   prepareBankImport,
-  fetchCatalogIndex,
-  fetchCatalogPreset,
   listLocalPresets,
   normalizePreset,
   parseLocation,
@@ -91,14 +88,18 @@ test("parseLocation reads inline presets from hashes and queries", () => {
   assert.deepEqual(fromQuery, fromHash);
 });
 
-test("parseLocation handles named, missing, and invalid presets", () => {
+test("parseLocation handles missing, retired library, and invalid presets", () => {
+  const retired = {
+    type: "error",
+    error: "Library presets are no longer available. Use a share link or a local save.",
+  };
   assert.deepEqual(
     parseLocation({ ...location, hash: "#preset=trio", search: "" }),
-    { type: "named", name: "trio" },
+    retired,
   );
   assert.deepEqual(
     parseLocation({ ...location, hash: "", search: "?preset=default" }),
-    { type: "named", name: "default" },
+    retired,
   );
   assert.deepEqual(parseLocation({ ...location, hash: "", search: "" }), {
     type: "none",
@@ -109,15 +110,12 @@ test("parseLocation handles named, missing, and invalid presets", () => {
   );
 });
 
-test("share and catalog URLs discard queries and encode their payloads", () => {
+test("share URLs discard queries and encode their payloads", () => {
   const shared = new URL(shareUrl(trioPreset, location));
-  const catalog = new URL(catalogUrl("space trio/β", location));
 
   assert.equal(shared.origin + shared.pathname, "https://example.com/chaos/");
   assert.equal(shared.search, "");
   assert.deepEqual(decodeState(shared.hash.slice(3)), trioPreset);
-  assert.equal(catalog.search, "");
-  assert.equal(catalog.hash, "#preset=space%20trio%2F%CE%B2");
 });
 
 test("presets retain custom starting points without seed controls", async () => {
@@ -280,58 +278,6 @@ test("listLocalPresets tolerates invalid or inaccessible storage", async () => {
       },
     },
     () => assert.deepEqual(listLocalPresets(), {}),
-  );
-});
-
-test("fetchCatalogIndex returns catalog arrays and handles bad responses", async () => {
-  const responses = [
-    { ok: false },
-    { ok: true, json: async () => ({ invalid: true }) },
-    { ok: true, json: async () => ["default", "trio"] },
-  ];
-  const urls = [];
-  await withGlobals(
-    {
-      window: { location: { href: "https://example.com/chaos/" } },
-      fetch: async (url) => {
-        urls.push(url.toString());
-        return responses.shift();
-      },
-    },
-    async () => {
-      assert.deepEqual(await fetchCatalogIndex(), []);
-      assert.deepEqual(await fetchCatalogIndex(), []);
-      assert.deepEqual(await fetchCatalogIndex(), ["default", "trio"]);
-      assert.ok(
-        urls.every((url) => url === "https://example.com/chaos/presets/index.json"),
-      );
-    },
-  );
-});
-
-test("fetchCatalogPreset sanitizes names and reports failures", async () => {
-  const urls = [];
-  const responses = [
-    { ok: false },
-    { ok: true, json: async () => trioPreset },
-  ];
-  await withGlobals(
-    {
-      window: { location: { href: "https://example.com/chaos/" } },
-      fetch: async (url) => {
-        urls.push(url.toString());
-        return responses.shift();
-      },
-    },
-    async () => {
-      await assert.rejects(fetchCatalogPreset("***"), /Unknown preset/);
-      await assert.rejects(fetchCatalogPreset("missing!"), /was not found/);
-      assert.deepEqual(await fetchCatalogPreset("../trio"), trioPreset);
-      assert.deepEqual(urls, [
-        "https://example.com/chaos/presets/missing.json",
-        "https://example.com/chaos/presets/trio.json",
-      ]);
-    },
   );
 });
 

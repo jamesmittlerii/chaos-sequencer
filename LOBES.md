@@ -133,7 +133,7 @@ Applied per note in the synth. Voice 3 (perc) is stereo-capable; voices 1–2 ar
 
 When set, that lobe’s notes are snapped to a **different** scale while the root from Harmony still applies.
 
-Example from the **trio** library preset:
+Example modal exchange:
 
 - Lobe A → pentatonic minor, tonic-heavy
 - Lobe B → pentatonic major, color tones
@@ -223,7 +223,7 @@ The goal is **modulation of the same material**: same attractor, same seed, same
 
 1. **Hear pan and duration contrast** — Set both octave offsets to `0`. Keep default pan/duration.
 2. **Hear only register contrast** — Set pan both to `0`, durations both to `1.0`.
-3. **Modal exchange** — A = pentatonic minor / tonic-heavy, B = pentatonic major / color (see `#preset=trio`).
+3. **Modal exchange** — A = pentatonic minor / tonic-heavy, B = pentatonic major / color.
 4. **Monochrome wings** — Same scale and weights on A and B; only octave + pan differ. Good for checking crossing detection.
 5. **Extreme separation** — Set A octave to −1 and B octave to +2. Useful for teaching which events belong to which wing in a classroom demo.
 
@@ -233,15 +233,7 @@ Reset and Play after each change so you replay from the same seed.
 
 ## Presets and share links
 
-All lobe controls are serialized in preset URLs and JSON (`js/presets.js` field list). Library examples:
-
-| Preset | Lobe character |
-|---|---|
-| `default` | Standard A/B contrast (see table above) |
-| `quantized` | Slightly softer velocity/duration contrast; grid timing |
-| `trio` | Different scales and degree weights per lobe; all voices on |
-
-Copy link after editing lobes to share an exact A/B setup.
+All lobe controls are serialized in preset URLs and JSON (`js/presets.js` field list). Copy link after editing lobes to share an exact A/B setup.
 
 ---
 

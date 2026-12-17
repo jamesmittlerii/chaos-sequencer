@@ -64,7 +64,6 @@ foreach(fmt AU VST3 Standalone)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${LORENZ_REPO}/index.html" "$<TARGET_FILE_DIR:LorenzMIDI_${fmt}>/../Resources/web/index.html"
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${LORENZ_REPO}/css" "$<TARGET_FILE_DIR:LorenzMIDI_${fmt}>/../Resources/web/css"
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${LORENZ_REPO}/js" "$<TARGET_FILE_DIR:LorenzMIDI_${fmt}>/../Resources/web/js"
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${LORENZ_REPO}/presets" "$<TARGET_FILE_DIR:LorenzMIDI_${fmt}>/../Resources/web/presets"
             VERBATIM)
     endif()
 endforeach()
@@ -72,7 +71,7 @@ endforeach()
 if(APPLE AND TARGET LorenzMIDI_Standalone)
     # Relink when bundled web assets change, then seal the complete local app.
     file(GLOB_RECURSE standalone_assets CONFIGURE_DEPENDS
-        "${LORENZ_REPO}/css/*" "${LORENZ_REPO}/js/*" "${LORENZ_REPO}/presets/*")
+        "${LORENZ_REPO}/css/*" "${LORENZ_REPO}/js/*")
     set_property(TARGET LorenzMIDI_Standalone APPEND PROPERTY LINK_DEPENDS
         "${LORENZ_REPO}/index.html" ${standalone_assets})
     add_custom_command(TARGET LorenzMIDI_Standalone POST_BUILD
@@ -100,8 +99,7 @@ target_compile_definitions(lorenz_host_test PRIVATE
     JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
     JUCE_MODAL_LOOPS_PERMITTED=1
     LORENZ_WEB_ROOT="${CMAKE_SOURCE_DIR}/.."
-    LORENZ_FIXTURE="${CMAKE_SOURCE_DIR}/tests/lorenz-fixture.csv"
-    LORENZ_PRESETS="${CMAKE_SOURCE_DIR}/../presets")
+    LORENZ_FIXTURE="${CMAKE_SOURCE_DIR}/tests/lorenz-fixture.csv")
 target_link_libraries(lorenz_host_test PRIVATE
     juce::juce_audio_utils
     juce::juce_gui_extra
