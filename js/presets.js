@@ -59,6 +59,7 @@ export const CONTROL_IDS = [
   "cutoff",
   "resonance",
   "master",
+  "modulateVelocity",
   "modulateFilter",
   "modulatePan",
   "modulateFm",
@@ -102,6 +103,8 @@ export function applyPresetToDom(preset) {
   // Older presets used the original lead register before the softer startup patch.
   params.voice2OctaveMin ??= 4;
   params.voice2OctaveMax ??= 6;
+  // Pre-slider presets always used full Z → MIDI velocity.
+  params.modulateVelocity ??= 1;
   for (const id of voiceRangeIds) {
     params[id] ??= document.getElementById(id)?.defaultValue;
   }

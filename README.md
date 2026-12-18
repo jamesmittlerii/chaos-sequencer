@@ -64,7 +64,7 @@ Every registered flow returns the same `{ x, y, z, t, dx, dy, dz }` state shape,
 
 - **X zero-crossings** fire notes (sign of the crossing is the event type / destination lobe)
 - **Y** selects a degree inside the chosen scale (not a raw MIDI number)
-- **Z** maps to velocity
+- **Z** maps to velocity (amount is **Sound → Modulation → velocity from Z**; 100% is full depth)
 - **Trajectory speed** maps to duration (faster → shorter)
 - **Distance from origin** maps to octave
 - Timing is the raw simulation time (no grid) unless you raise **Quantization**

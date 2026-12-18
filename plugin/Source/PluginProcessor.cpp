@@ -234,6 +234,7 @@ juce::String LorenzAudioProcessor::presetFromConfig (const lorenz::Config& sourc
     writeVoice ("2", source.voice2);
     writeVoice ("3", source.voice3);
     params->setProperty ("modulatePan", source.modulatePan);
+    params->setProperty ("modulateVelocity", source.modulateVelocity);
     params->setProperty ("projection", "xy");
     params->setProperty ("diagnostics", true);
 
@@ -310,6 +311,7 @@ lorenz::Config LorenzAudioProcessor::configFromPreset (const juce::var& preset) 
     readVoice ("2", next.voice2);
     readVoice ("3", next.voice3);
     next.modulatePan = number (params, "modulatePan", next.modulatePan);
+    next.modulateVelocity = number (params, "modulateVelocity", next.modulateVelocity);
     return next;
 }
 

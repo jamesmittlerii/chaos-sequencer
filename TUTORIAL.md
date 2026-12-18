@@ -184,13 +184,14 @@ The synth is a simple subtractive voice: oscillator → low-pass → ADSR → pa
 - Both lobes share **Cutoff** and **resonance**. **Filter from Z** raises the cutoff per note.
 - ADSR shapes the amplitude envelope. Short attack and a little release keep chaotic timing articulate.
 
-**Modulation** (amounts default to 0):
+**Modulation:**
 
-| Control | Source | Effect |
-|---|---|---|
-| Filter from Z | height of the event | Brighter when `z` is high |
-| Pan from X | horizontal position | Extra stereo beyond lobe pan |
-| FM from velocity | trajectory speed | Pitch shimmer on fast hits |
+| Control | Default | Source | Effect |
+|---|---|---|---|
+| Velocity from Z | 100% | height of the event | MIDI velocity from Z; 0% makes every hit the same loudness |
+| Filter from Z | 0% | height of the event | Brighter when `z` is high |
+| Pan from X | 0% | horizontal position | Extra stereo beyond lobe pan |
+| FM from velocity | 0% | trajectory speed | Pitch shimmer on fast hits |
 
 Raise these after the sequence makes sense. They color the same notes; they do not choose them.
 

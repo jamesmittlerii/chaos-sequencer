@@ -105,9 +105,9 @@ Use this for the classic “left wing lower, right wing higher” call-and-respo
 
 - **Range:** 0.2 … 2.0
 - **Default:** A = 0.85, B = 1.15
-- **Formula:** `velocity = clamp(zMapped * lobeVelocityScale, 0.01, 1)`
+- **Formula:** `velocity = clamp(blend(flatMid, zMapped, velocityFromZ) * lobeVelocityScale, 0.01, 1)`
 
-Scales loudness after Z normalization. B notes hit slightly harder at the same height on the butterfly.
+Scales loudness after Z normalization (and after **Sound → Modulation → velocity from Z**). B notes hit slightly harder at the same height on the butterfly when Z depth is on.
 
 ### Duration (`lobeADur`, `lobeBDur`)
 
@@ -169,7 +169,7 @@ For a voice-1 **x-crossing** into lobe B:
      velocity  ← Z normalized × lobe B velocity scale
      duration  ← speed normalized × lobe B duration scale
      pan       ← lobe B pan
-4. Engine._enrich() optionally adds modulatePan / modulateFilter / FM
+4. Mapper applies velocity-from-Z depth; engine._enrich() optionally adds pan / filter / FM
 5. Sequencer schedules; synth plays
 ```
 
@@ -193,6 +193,7 @@ After lobe mapping, `js/engine.js` can still adjust:
 
 | Control | Effect |
 |---|---|
+| **Velocity from Z** | Blend Z into MIDI velocity (`modulateVelocity`; 0 = flat mid velocity) |
 | **Pan from X** | ±`modulatePan` by horizontal position at the event |
 | **Filter from Z** | + up to 4200 Hz × `modulateFilter` × zNorm |
 | **FM from velocity** | Brightness from trajectory speed |
