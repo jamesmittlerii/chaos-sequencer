@@ -101,6 +101,7 @@ const ranges = [
   ["resonance", 1],
   ["master", 2],
   ...[1, 2, 3].map(i => [`voice${i}Level`, 2]),
+  ["modulateVelocity", 2],
   ["modulateFilter", 2],
   ["modulatePan", 2],
   ["modulateFm", 2],
@@ -309,6 +310,7 @@ function applyMappingFromUI() {
     scaleName,
     bounds: system.bounds,
     xCenter: system.xCenter ?? 0,
+    velocityFromZ: num("modulateVelocity"),
     lobeA: {
       octaveOffset: num("lobeAOctave"),
       velocityScale: num("lobeAVel"),

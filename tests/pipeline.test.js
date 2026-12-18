@@ -214,6 +214,17 @@ test("musical mapping respects lobe configuration and clamps output", () => {
   assert.equal(note.waveform, "square");
 });
 
+test("velocity from Z blends toward a flat mid velocity", () => {
+  const high = chaosEvent({ lobe: "A", z: 48 });
+  const low = chaosEvent({ lobe: "A", z: 1 });
+  const full = new MusicalMapper({ velocityFromZ: 1, lobeA: { velocityScale: 1 } });
+  const flat = new MusicalMapper({ velocityFromZ: 0, lobeA: { velocityScale: 1 } });
+
+  assert.ok(full.map(high).velocity > full.map(low).velocity);
+  assert.equal(flat.map(high).velocity, flat.map(low).velocity);
+  assert.equal(flat.map(high).velocity, (0.15 + 0.95) / 2);
+});
+
 test("event generator routes every matching event to enabled voices", () => {
   const generator = new EventGenerator([
     { id: "bass", eventTypes: ["x-crossing"] },

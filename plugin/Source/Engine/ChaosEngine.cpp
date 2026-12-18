@@ -462,7 +462,10 @@ ChaosEngine::Note ChaosEngine::mapNote (int voiceIndex, const ChaosEvent& event)
     const int midi = static_cast<int> (clamp (rootMidi + register_ * 12 + interval, 12, 108));
     const double velocityScale = std::fpclassify (lobe.velocityScale) == FP_ZERO ? 1 : lobe.velocityScale;
     const double durationScale = std::fpclassify (lobe.durationScale) == FP_ZERO ? 1 : lobe.durationScale;
-    const double velocity = clamp ((0.15 + zNorm * (0.95 - 0.15)) * velocityScale, 0.01, 1);
+    const double zDriven = 0.15 + zNorm * (0.95 - 0.15);
+    const double flat = (0.15 + 0.95) / 2.0;
+    const double fromZ = clamp (config_.modulateVelocity, 0.0, 1.0);
+    const double velocity = clamp ((flat + (zDriven - flat) * fromZ) * velocityScale, 0.01, 1);
     const double duration = clamp ((voice.durationHi - velNorm * (voice.durationHi - voice.durationLo)) * durationScale, 0.03, 4);
     const double xNorm = normalize (event.x, system.bounds.x0, system.bounds.x1);
     const double pan = clamp (clamp (lobe.pan, -1.0, 1.0) + (xNorm * 2 - 1) * config_.modulatePan, -1.0, 1.0);

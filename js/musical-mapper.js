@@ -120,6 +120,7 @@ export class MusicalMapper {
     this.octaveRange = config.octaveRange ?? this.octaveRange ?? [2, 5];
     this.durationRange = config.durationRange ?? this.durationRange ?? [0.08, 0.55];
     this.velocityRange = config.velocityRange ?? this.velocityRange ?? [0.15, 0.95];
+    this.velocityFromZ = config.velocityFromZ ?? this.velocityFromZ ?? 1;
     this.bounds = { ...LORENZ_BOUNDS, ...config.bounds };
     this.xCenter = config.xCenter ?? this.xCenter ?? 0;
     this.lobeA = { ...DEFAULT_LOBE, ...this.lobeA, ...config.lobeA };
@@ -153,7 +154,14 @@ export class MusicalMapper {
     const midi = clamp(rootMidi + register * 12 + interval, 12, 108);
 
     const [vLo, vHi] = this.velocityRange;
-    const velocity = clamp((vLo + zNorm * (vHi - vLo)) * (lobeCfg.velocityScale || 1), 0.01, 1);
+    const zDriven = vLo + zNorm * (vHi - vLo);
+    const flat = (vLo + vHi) / 2;
+    const fromZ = clamp(this.velocityFromZ, 0, 1);
+    const velocity = clamp(
+      (flat + (zDriven - flat) * fromZ) * (lobeCfg.velocityScale || 1),
+      0.01,
+      1,
+    );
 
     const [dLo, dHi] = this.durationRange;
     // Faster trajectory → shorter notes.

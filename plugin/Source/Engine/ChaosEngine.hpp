@@ -50,6 +50,7 @@ struct Config {
     VoiceConfig voice2 { false, 2, 4, 6, 60, 320 };
     VoiceConfig voice3 { false, 10, 3, 5, 40, 110 };
     double modulatePan = 0;
+    double modulateVelocity = 1;
 
     static Config websiteDefault();
 };
